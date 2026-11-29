@@ -92,8 +92,8 @@ public class MaterielService {
         if (req.acquisitionId() != null) {
             Acquisition a = acquisitionRepository.findById(req.acquisitionId())
                     .orElseThrow(() -> new ResourceNotFoundException("Acquisition introuvable : " + req.acquisitionId()));
-            if (a.getStatut() != StatutAcquisition.VALIDEE) {
-                throw new BusinessException("Seule une acquisition validée peut entrer dans l'inventaire");
+            if (a.getStatut() != StatutAcquisition.CONFORME) {
+                throw new BusinessException("Seule une acquisition conforme peut entrer dans l'inventaire");
             }
             materielRepository.findByAcquisitionId(a.getId()).ifPresent(deja -> {
                 throw new BusinessException("Cette acquisition est déjà dans l'inventaire (" + deja.getCodeActif() + ")");

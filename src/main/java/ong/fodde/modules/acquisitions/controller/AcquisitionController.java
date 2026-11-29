@@ -14,13 +14,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import ong.fodde.modules.auth.entity.User;
 import ong.fodde.modules.acquisitions.dto.AcquisitionRequest;
 import ong.fodde.modules.acquisitions.dto.AcquisitionResponse;
+import ong.fodde.modules.acquisitions.dto.BonCommandeRequest;
 import ong.fodde.modules.acquisitions.service.AcquisitionService;
 import ong.fodde.modules.historique.dto.EtapeHistorique;
 
@@ -34,9 +34,9 @@ public class AcquisitionController {
         this.acquisitionService = acquisitionService;
     }
 
-    /** Toutes les acquisitions ; la logistique en a besoin pour inventorier celles qui sont validées. */
+    /** Toutes les acquisitions ; la logistique en a besoin pour inventorier celles qui sont conformes. */
     @GetMapping
-    @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_SE') or hasAuthority('ROLE_ADMIN') or hasAuthority('ROLE_RESPONSABLE_LOGISTIQUE') or hasAuthority('ROLE_RESPONSABLE_PROGRAMMES')")
+    @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_SE') or hasAuthority('ROLE_ADMIN') or hasAuthority('ROLE_RESPONSABLE_LOGISTIQUE') or hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_COMPTABLE')")
     public ResponseEntity<List<AcquisitionResponse>> listerToutesAcquisitions() {
         return ResponseEntity.ok(acquisitionService.listerToutesAcquisitions());
     }
@@ -56,6 +56,7 @@ public class AcquisitionController {
         return ResponseEntity.ok(acquisitionService.historique(id, currentUser));
     }
 
+    /** Tout utilisateur peut demander une acquisition. */
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<AcquisitionResponse> creerAcquisition(
@@ -65,47 +66,55 @@ public class AcquisitionController {
                 acquisitionService.creerAcquisition(request, currentUser));
     }
 
-    @PatchMapping("/{id}/valider")
-    @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<AcquisitionResponse> validerAcquisition(
-            @PathVariable UUID id,
-            @RequestBody Map<String, String> body,
-            @AuthenticationPrincipal User currentUser) {
-        UUID userId = currentUser.getId(); // jamais l'identifiant envoyé par le navigateur
-        return ResponseEntity.ok(acquisitionService.validerAcquisition(id, userId));
+    @PatchMapping("/{id}/valider-rp")
+    @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES')")
+    public ResponseEntity<AcquisitionResponse> validerParRp(@PathVariable UUID id,
+                                                            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(acquisitionService.validerParRp(id, currentUser.getId()));
+    }
+
+    @PatchMapping("/{id}/valider-raf")
+    @PreAuthorize("hasAuthority('ROLE_RAF')")
+    public ResponseEntity<AcquisitionResponse> validerParRaf(@PathVariable UUID id,
+                                                             @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(acquisitionService.validerParRaf(id, currentUser.getId()));
     }
 
     @PatchMapping("/{id}/rejeter")
-    @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<AcquisitionResponse> rejeterAcquisition(
-            @PathVariable UUID id,
-            @RequestBody Map<String, String> body,
-            @AuthenticationPrincipal User currentUser) {
-        String motif = body.get("motif");
-        UUID userId = currentUser.getId(); // jamais l'identifiant envoyé par le navigateur
-        return ResponseEntity.ok(acquisitionService.rejeterAcquisition(id, motif, userId));
+    @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_RESPONSABLE_PROGRAMMES')")
+    public ResponseEntity<AcquisitionResponse> rejeter(@PathVariable UUID id,
+                                                       @RequestBody Map<String, String> body,
+                                                       @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(acquisitionService.rejeter(id, body.get("motif"), currentUser.getId()));
     }
 
-    /** Le RAF transmet l'achat au responsable des programmes. */
-    @PatchMapping("/{id}/transmettre-rp")
-    @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<AcquisitionResponse> transmettreAuRp(@PathVariable UUID id,
-                                                               @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(acquisitionService.transmettreAuRp(id, currentUser.getId()));
+    @PostMapping("/{id}/bon-commande")
+    @PreAuthorize("hasAuthority('ROLE_COMPTABLE')")
+    public ResponseEntity<AcquisitionResponse> etablirBonCommande(@PathVariable UUID id,
+                                                                  @Valid @RequestBody BonCommandeRequest request,
+                                                                  @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(acquisitionService.etablirBonCommande(id, request, currentUser.getId()));
     }
 
-    @PatchMapping("/{id}/valider-rp")
-    @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<AcquisitionResponse> validerParRp(@PathVariable UUID id,
-                                                            @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(acquisitionService.deciderRp(id, true, null, currentUser.getId()));
+    @PatchMapping("/{id}/conforme-raf")
+    @PreAuthorize("hasAuthority('ROLE_RAF')")
+    public ResponseEntity<AcquisitionResponse> conformeParRaf(@PathVariable UUID id,
+                                                              @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(acquisitionService.conformeParRaf(id, currentUser.getId()));
     }
 
-    @PatchMapping("/{id}/rejeter-rp")
-    @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<AcquisitionResponse> rejeterParRp(@PathVariable UUID id,
-                                                            @RequestBody Map<String, String> body,
-                                                            @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(acquisitionService.deciderRp(id, false, body.get("motif"), currentUser.getId()));
+    @PatchMapping("/{id}/conforme-de")
+    @PreAuthorize("hasAuthority('ROLE_SE')")
+    public ResponseEntity<AcquisitionResponse> conformeParDe(@PathVariable UUID id,
+                                                             @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(acquisitionService.conformeParDe(id, currentUser.getId()));
+    }
+
+    @PatchMapping("/{id}/rejeter-bon")
+    @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_SE')")
+    public ResponseEntity<AcquisitionResponse> rejeterBon(@PathVariable UUID id,
+                                                          @RequestBody Map<String, String> body,
+                                                          @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(acquisitionService.rejeterBon(id, body.get("motif"), currentUser.getId()));
     }
 }

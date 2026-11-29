@@ -135,59 +135,6 @@ class EspaceSuperviseurTest {
         return u;
     }
 
-    private AcquisitionResponse achatPar(User demandeur) {
-        return acquisitionService.creerAcquisition(new AcquisitionRequest("Arrosoirs", "Pour le périmètre",
-                CategorieAcquisition.MATERIEL_AGRICOLE, null, new BigDecimal("75000"), LocalDate.of(2026, 12, 1),
-                null, perimetre.getId()), demandeur);
-    }
-
-    // Achats
-
-    @Test
-    void leTechnicienEtLeSuperviseurNeLancentPasDAchat() {
-        assertThrows(AccessDeniedException.class, () -> achatPar(technicien));
-        assertThrows(AccessDeniedException.class, () -> achatPar(superviseur));
-    }
-
-    @Test
-    void lAchatDuCoordonnateurVaAuRaf() {
-        assertEquals(StatutAcquisition.EN_ATTENTE, achatPar(coordonnateur).statut());
-    }
-
-    @Test
-    void sansChefDeProjetPersonneNeLanceDAchat() {
-        projets.findById(projetId).orElseThrow().setChefProjetId(null);
-        assertThrows(AccessDeniedException.class, () -> achatPar(coordonnateur));
-    }
-
-    @Test
-    void leRafValideDirectement() {
-        UUID id = achatPar(coordonnateur).id();
-        assertEquals(StatutAcquisition.VALIDEE, acquisitionService.validerAcquisition(id, autre.getId()).statut());
-    }
-
-    @Test
-    void leRafTransmetAuRpQuiValide() {
-        UUID id = achatPar(coordonnateur).id();
-        assertEquals(StatutAcquisition.ATTENTE_RP, acquisitionService.transmettreAuRp(id, autre.getId()).statut());
-        assertThrows(BusinessException.class, () -> acquisitionService.validerAcquisition(id, autre.getId()));
-        assertEquals(StatutAcquisition.VALIDEE, acquisitionService.deciderRp(id, true, null, autre.getId()).statut());
-    }
-
-    @Test
-    void leRejetDuRpExigeUnMotif() {
-        UUID id = achatPar(coordonnateur).id();
-        acquisitionService.transmettreAuRp(id, autre.getId());
-        assertThrows(BusinessException.class, () -> acquisitionService.deciderRp(id, false, " ", autre.getId()));
-        assertEquals(StatutAcquisition.REJETEE,
-                acquisitionService.deciderRp(id, false, "Budget épuisé", autre.getId()).statut());
-    }
-
-    @Test
-    void leRpNeDecidePasUnAchatNonTransmis() {
-        UUID id = achatPar(coordonnateur).id();
-        assertThrows(BusinessException.class, () -> acquisitionService.deciderRp(id, true, null, autre.getId()));
-    }
 
     // Planning et rapport
 

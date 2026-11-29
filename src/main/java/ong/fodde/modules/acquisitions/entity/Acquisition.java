@@ -45,7 +45,6 @@ public class Acquisition {
     @Column(name = "projet_id", nullable = false, columnDefinition = "uuid")
     private UUID projetId;
 
-    /** Périmètre pour lequel le matériel est demandé (le projet en est déduit). */
     @Column(name = "perimetre_id", columnDefinition = "uuid")
     private UUID perimetreId;
 
@@ -64,6 +63,33 @@ public class Acquisition {
 
     @Column(name = "motif_rejet", columnDefinition = "text")
     private String motifRejet;
+
+    /** Double validation : RP et RAF, dans le même temps (statut EN_ATTENTE). */
+    @Column(name = "valide_rp", nullable = false)
+    private boolean valideRp;
+
+    @Column(name = "valide_raf", nullable = false)
+    private boolean valideRaf;
+
+    /** Bon de commande établi par le comptable. */
+    @Column(name = "bon_numero", length = 50)
+    private String bonNumero;
+
+    @Column(name = "bon_fournisseur", length = 200)
+    private String bonFournisseur;
+
+    @Column(name = "bon_montant", precision = 18, scale = 2)
+    private BigDecimal bonMontant;
+
+    @Column(name = "bon_date")
+    private LocalDate bonDate;
+
+    /** Vérification du bon : RAF et Directeur exécutif, dans le même temps (statut BON_COMMANDE). */
+    @Column(name = "conforme_raf", nullable = false)
+    private boolean conformeRaf;
+
+    @Column(name = "conforme_de", nullable = false)
+    private boolean conformeDe;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
