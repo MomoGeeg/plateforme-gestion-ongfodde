@@ -1,8 +1,9 @@
 package ong.fodde.modules.acquisitions.entity;
 
 public enum StatutAcquisition {
-        EN_ATTENTE,  // Soumise, en attente de validation RAF
-    ATTENTE_RP,  // Transmise par le RAF au responsable des programmes
-    VALIDEE,     // Validée par le RAF ou le RP
-    REJETEE      // Rejetée (motif obligatoire)
+    EN_ATTENTE,   // Demandée, attend la validation du RP et du RAF (les deux, dans le même temps)
+    APPROUVEE,    // Validée par le RP et le RAF, prête pour le bon de commande
+    BON_COMMANDE, // Bon de commande établi par le comptable, attend le RAF et le Directeur exécutif
+    CONFORME,     // Bon vérifié : l'achat décaissé correspond à l'acquisition
+    REJETEE       // Rejetée (motif obligatoire)
 }

@@ -24,5 +24,13 @@ public record AcquisitionResponse(
     String motifRejet,
     LocalDateTime createdAt,
     UUID perimetreId,
-    String perimetreNom
+    String perimetreNom,
+    boolean valideRp,
+    boolean valideRaf,
+    String bonNumero,
+    String bonFournisseur,
+    BigDecimal bonMontant,
+    LocalDate bonDate,
+    boolean conformeRaf,
+    boolean conformeDe
 ) {}

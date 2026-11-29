@@ -97,7 +97,7 @@ class LogistiqueTest {
 
     @Test
     void uneAcquisitionValideeEntreDansLInventaireAvecSonProjet() {
-        Acquisition a = acquisition(StatutAcquisition.VALIDEE);
+        Acquisition a = acquisition(StatutAcquisition.CONFORME);
         var r = materielService.creer(fiche(a.getId(), null), UUID.randomUUID());
         assertEquals(a.getId(), r.acquisitionId());
         assertEquals(a.getProjetId(), r.projetId());
@@ -111,7 +111,7 @@ class LogistiqueTest {
 
     @Test
     void uneAcquisitionDejaInventorieeEstRefusee() {
-        Acquisition a = acquisition(StatutAcquisition.VALIDEE);
+        Acquisition a = acquisition(StatutAcquisition.CONFORME);
         Materiel deja = new Materiel();
         deja.setCodeActif("MAT-2026-007");
         when(materiels.findByAcquisitionId(a.getId())).thenReturn(Optional.of(deja));
