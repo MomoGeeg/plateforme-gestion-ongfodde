@@ -26,6 +26,12 @@ public class ProjetMapper {
                 : userRepository.findById(userId).map(u -> u.getPrenom() + " " + u.getNom()).orElse(null);
     }
 
+    /** Rubriques du budget d'un projet. */
+    public static ong.fodde.modules.projets.dto.RepartitionBudget repartition(Projet p) {
+        return new ong.fodde.modules.projets.dto.RepartitionBudget(p.getBudgetSalaires(), p.getBudgetActivites(),
+                p.getBudgetAchats(), p.getBudgetCarburant());
+    }
+
     public ProjetResponse toResponse(Projet p) {
         java.math.BigDecimal depense = p.getId() == null ? null : depenseRepository.sumValideesByProjet(p.getId());
         if (depense == null) {
@@ -53,7 +59,14 @@ public class ProjetMapper {
             p.getBailleurs().isEmpty() ? null
                     : p.getBailleurs().stream().map(b -> b.getNom()).sorted().collect(java.util.stream.Collectors.joining(", ")),
             depense,
-            budget.subtract(depense)
+            budget.subtract(depense),
+            p.getBudgetSalaires(),
+            p.getBudgetActivites(),
+            p.getBudgetAchats(),
+            p.getBudgetCarburant(),
+            repartition(p).total(),
+            budget.multiply(ProjetService.PART_RUBRIQUES),
+            budget.subtract(budget.multiply(ProjetService.PART_RUBRIQUES))
         );
     }
 }

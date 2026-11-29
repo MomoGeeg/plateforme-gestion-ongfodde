@@ -86,6 +86,15 @@ public class ProjetController {
         return projetService.modifierProjet(id, request, user);
     }
 
+    /** Répartition du budget en rubriques (au plus 90 % du budget) : le RP, responsable du budget. */
+    @PutMapping("/{id}/repartition")
+    @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_ADMIN')")
+    public ProjetResponse repartirBudget(@PathVariable UUID id,
+                                         @RequestBody ong.fodde.modules.projets.dto.RepartitionBudget repartition,
+                                         @AuthenticationPrincipal User user) {
+        return projetService.repartirBudget(id, repartition, user);
+    }
+
     // ── Équipe (RP, chef de projet ou admin : vérifié par le service) ──
 
     @PostMapping("/{id}/equipe")

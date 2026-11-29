@@ -159,6 +159,7 @@ public class MontageProjetService {
         c.add(new Controle("Au moins un indicateur", !indicateurs.isEmpty(), true));
         c.add(new Controle("Activités comprises dans les dates du projet", datesOk, true));
         c.add(new Controle("Budget du projet renseigné", budget.signum() > 0, true));
+        c.add(new Controle("Budget réparti en rubriques", ProjetMapper.repartition(p).total().signum() > 0, true));
         c.add(new Controle("Budget couvert par les conventions des bailleurs",
                 budget.signum() > 0 && financements.compareTo(budget) >= 0, false));
         return c;

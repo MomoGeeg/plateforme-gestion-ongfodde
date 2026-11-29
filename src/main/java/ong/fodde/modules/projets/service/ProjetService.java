@@ -78,9 +78,6 @@ public class ProjetService {
         if (request.bailleur() == null || request.bailleur().isBlank()) {
             throw new BusinessException("Le bailleur est obligatoire");
         }
-        if (request.chefProjetId() == null) {
-            throw new BusinessException("Le chargé de projet est obligatoire");
-        }
         if (request.budgetTotal() == null || request.budgetTotal().signum() <= 0) {
             throw new BusinessException("Le budget du projet doit être supérieur à 0");
         }
@@ -94,6 +91,7 @@ public class ProjetService {
         remplir(projet, request);
         projet.setResponsableId(request.responsableId() != null ? request.responsableId() : auteur.getId());
         projet.setBudgetTotal(request.budgetTotal());
+        appliquerRepartition(projet, request.repartition());
         projet.setStatut(StatutProjet.BROUILLON);
         verifierCompte(projet.getResponsableId());
         if (request.equipeIds() != null) {
@@ -154,12 +152,54 @@ public class ProjetService {
         projet.setDateDebut(request.dateDebut());
         projet.setDateFin(request.dateFin());
         projet.setDevise(request.devise() != null ? request.devise() : Devise.XOF);
-        // Chaque projet a un coordonnateur (chargé de projet) : il valide le suivi du terrain.
-        if (request.chefProjetId() == null) {
-            throw new BusinessException("Le chargé de projet est obligatoire");
+        // Le coordonnateur (chargé de projet) est désigné à la création ou plus tard ; il est
+        // exigé avant la soumission (contrôle « Chef de projet désigné »). Une fiche envoyée
+        // sans coordonnateur garde celui qui est déjà désigné.
+        if (request.chefProjetId() != null) {
+            verifierCompte(request.chefProjetId());
+            projet.setChefProjetId(request.chefProjetId());
         }
-        verifierCompte(request.chefProjetId());
-        projet.setChefProjetId(request.chefProjetId());
+    }
+
+    /** Part du budget que les rubriques peuvent recevoir : 10 % restent pour les imprévus. */
+    public static final java.math.BigDecimal PART_RUBRIQUES = new java.math.BigDecimal("0.90");
+
+    /** Répartition du budget en rubriques, par le RP (ou l'admin), tant que le projet n'est pas clôturé. */
+    public ProjetResponse repartirBudget(UUID id, ong.fodde.modules.projets.dto.RepartitionBudget repartition, User user) {
+        if (!droits.aUnRole(user, "ROLE_RESPONSABLE_PROGRAMMES", "ROLE_ADMIN")) {
+            throw new AccessDeniedException("Seul le responsable des programmes répartit le budget");
+        }
+        Projet projet = getOrThrow(id);
+        if (projet.getStatut() == StatutProjet.CLOTURE || projet.getStatut() == StatutProjet.ARCHIVE) {
+            throw new BusinessException("Le budget d'un projet clôturé ne se répartit plus");
+        }
+        if (repartition == null) {
+            throw new BusinessException("Indiquez la répartition du budget");
+        }
+        appliquerRepartition(projet, repartition);
+        return toResponse(projetRepository.save(projet));
+    }
+
+    /** Contrôle et enregistre la répartition : montants positifs, total au plus 90 % du budget. */
+    private void appliquerRepartition(Projet projet, ong.fodde.modules.projets.dto.RepartitionBudget r) {
+        if (r == null) {
+            return;
+        }
+        for (java.math.BigDecimal m : new java.math.BigDecimal[] {r.salaires(), r.activites(), r.achats(), r.carburant()}) {
+            if (m != null && m.signum() < 0) {
+                throw new BusinessException("Le montant d'une rubrique ne peut pas être négatif");
+            }
+        }
+        java.math.BigDecimal plafond = projet.getBudgetTotal().multiply(PART_RUBRIQUES);
+        if (r.total().compareTo(plafond) > 0) {
+            throw new BusinessException("Les rubriques dépassent 90 % du budget (au plus "
+                    + plafond.setScale(0, java.math.RoundingMode.DOWN).toPlainString()
+                    + " F CFA) : 10 % restent pour les imprévus");
+        }
+        projet.setBudgetSalaires(r.salaires());
+        projet.setBudgetActivites(r.activites());
+        projet.setBudgetAchats(r.achats());
+        projet.setBudgetCarburant(r.carburant());
     }
 
     /** Le chef de projet fait partie de l'équipe. */

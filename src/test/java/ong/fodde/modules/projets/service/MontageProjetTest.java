@@ -155,6 +155,8 @@ class MontageProjetTest {
         montage.enregistrerBudget(p.id(), new BudgetRequest(List.of(
                 new LigneBudgetRequest("1.1", "Formations", CategorieBudget.ACTIVITES, new BigDecimal("3000000"), null),
                 new LigneBudgetRequest("2.1", "Animateur", CategorieBudget.PERSONNEL, new BigDecimal("2000000"), null))), rp);
+        service.repartirBudget(p.id(), new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("1500000"), new BigDecimal("2000000"),
+                new BigDecimal("500000"), new BigDecimal("500000")), rp);
         return p;
     }
 
@@ -171,16 +173,88 @@ class MontageProjetTest {
     }
 
     @Test
-    void leBailleurEtLeChargeDeProjetSontObligatoires() {
+    void leBailleurEtLeBudgetSontObligatoires() {
         assertThrows(ong.fodde.shared.exception.BusinessException.class, () -> service.creerProjet(new ProjetRequest(null,
                 "Projet", null, null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null,
                 cp.getId(), null, " ", java.math.BigDecimal.TEN, null), rp));
         assertThrows(ong.fodde.shared.exception.BusinessException.class, () -> service.creerProjet(new ProjetRequest(null,
                 "Projet", null, null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null,
-                null, null, "AFD", java.math.BigDecimal.TEN, null), rp));
-        assertThrows(ong.fodde.shared.exception.BusinessException.class, () -> service.creerProjet(new ProjetRequest(null,
-                "Projet", null, null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null,
                 cp.getId(), null, "AFD", java.math.BigDecimal.ZERO, null), rp));
+    }
+
+    // ── Coordonnateur désigné après la création ───────────
+
+    @Test
+    void unProjetSeCreeSansCoordonnateurMaisNeSeSoumetPasSansLui() {
+        ProjetResponse p = service.creerProjet(new ProjetRequest(null, "Projet", null, "Objectif", null,
+                LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
+                new BigDecimal("5000000"), null), rp);
+        assertEquals(null, p.chefProjetId());
+        BusinessException e = assertThrows(BusinessException.class, () -> service.soumettre(p.id(), rp));
+        assertTrue(e.getMessage().contains("Chef de projet désigné"));
+    }
+
+    @Test
+    void uneFicheSansCoordonnateurGardeCeluiQuiEstDesigne() {
+        ProjetResponse p = nouveauProjet();
+        service.modifierProjet(p.id(), new ProjetRequest(null, "Nouveau titre", null, null, null,
+                LocalDate.of(2027, 1, 1), LocalDate.of(2028, 12, 31), null, null, null, null), rp);
+        assertEquals(cp.getId(), projets.findById(p.id()).orElseThrow().getChefProjetId());
+    }
+
+    // ── Répartition du budget en rubriques ────────────────
+
+    @Test
+    void lesRubriquesPeuventAtteindre90PourCentDuBudget() {
+        ProjetResponse p = nouveauProjet();
+        ProjetResponse r = service.repartirBudget(p.id(), new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("2000000"),
+                new BigDecimal("1500000"), new BigDecimal("700000"), new BigDecimal("300000")), rp);
+        assertEquals(0, new BigDecimal("4500000").compareTo(r.budgetReparti()));
+        assertEquals(0, new BigDecimal("4500000").compareTo(r.plafondRubriques()));
+        assertEquals(0, new BigDecimal("500000").compareTo(r.reserveImprevus()));
+        assertEquals(0, new BigDecimal("300000").compareTo(r.budgetCarburant()));
+    }
+
+    @Test
+    void lesRubriquesNeDepassentPas90PourCentDuBudget() {
+        ProjetResponse p = nouveauProjet();
+        BusinessException e = assertThrows(BusinessException.class, () -> service.repartirBudget(p.id(),
+                new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("2000000"), new BigDecimal("1500000"), new BigDecimal("700000"),
+                new BigDecimal("300001")), rp));
+        assertTrue(e.getMessage().contains("4500000"));
+    }
+
+    @Test
+    void unMontantNegatifEstRefuse() {
+        ProjetResponse p = nouveauProjet();
+        assertThrows(BusinessException.class, () -> service.repartirBudget(p.id(),
+                new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("-1"), null, null, null), rp));
+    }
+
+    @Test
+    void seulLeRpRepartitLeBudget() {
+        ProjetResponse p = nouveauProjet();
+        assertThrows(AccessDeniedException.class, () -> service.repartirBudget(p.id(),
+                new ong.fodde.modules.projets.dto.RepartitionBudget(BigDecimal.ONE, null, null, null), cp));
+    }
+
+    @Test
+    void laRepartitionSeSaisitALaCreation() {
+        ProjetResponse p = service.creerProjet(new ProjetRequest(null, "Projet", null, null, null,
+                LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
+                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900000"), null, null, null)), rp);
+        assertEquals(0, new BigDecimal("900000").compareTo(p.budgetSalaires()));
+        assertThrows(BusinessException.class, () -> service.creerProjet(new ProjetRequest(null, "Projet", null,
+                null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
+                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900001"), null, null, null)), rp));
+    }
+
+    @Test
+    void unProjetNonRepartiNeSeSoumetPas() {
+        ProjetResponse p = projetComplet();
+        service.repartirBudget(p.id(), new ong.fodde.modules.projets.dto.RepartitionBudget(null, null, null, null), rp);
+        BusinessException e = assertThrows(BusinessException.class, () -> service.soumettre(p.id(), rp));
+        assertTrue(e.getMessage().contains("Budget réparti en rubriques"));
     }
 
     @Test

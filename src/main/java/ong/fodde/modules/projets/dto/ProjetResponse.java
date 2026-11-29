@@ -30,5 +30,14 @@ public record ProjetResponse(
     String bailleur,
     /** Dépenses validées imputées au projet, déduites du budget. */
     BigDecimal montantDepense,
-    BigDecimal budgetRestant
+    BigDecimal budgetRestant,
+    /** Rubriques du budget. */
+    BigDecimal budgetSalaires,
+    BigDecimal budgetActivites,
+    BigDecimal budgetAchats,
+    BigDecimal budgetCarburant,
+    /** Somme des rubriques, plafond des rubriques (90 % du budget) et réserve pour imprévus (10 %). */
+    BigDecimal budgetReparti,
+    BigDecimal plafondRubriques,
+    BigDecimal reserveImprevus
 ) {}

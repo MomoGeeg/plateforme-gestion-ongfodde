@@ -49,13 +49,26 @@ public record ProjetRequest(
     BigDecimal budgetTotal,
 
     /** Résultats attendus saisis à la création (libellés). */
-    List<String> resultats
+    List<String> resultats,
+
+    /** Répartition du budget en rubriques (facultative à la création). */
+    RepartitionBudget repartition
 ) {
+    /** Fiche sans répartition du budget. */
+    public ProjetRequest(String code, String titre, String description, String objectifGeneral,
+                         String zoneGeographique, LocalDate dateDebut, LocalDate dateFin, Devise devise,
+                         UUID responsableId, UUID chefProjetId, List<UUID> equipeIds, String bailleur,
+                         BigDecimal budgetTotal, List<String> resultats) {
+        this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
+                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, null);
+    }
+
+
     /** Compatibilité : fiche sans bailleur (modification d'un projet existant). */
     public ProjetRequest(String code, String titre, String description, String objectifGeneral,
                          String zoneGeographique, LocalDate dateDebut, LocalDate dateFin, Devise devise,
                          UUID responsableId, UUID chefProjetId, List<UUID> equipeIds) {
         this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
-                responsableId, chefProjetId, equipeIds, null, null, null);
+                responsableId, chefProjetId, equipeIds, null, null, null, null);
     }
 }
