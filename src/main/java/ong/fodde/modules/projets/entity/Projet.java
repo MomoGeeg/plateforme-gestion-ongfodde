@@ -52,6 +52,19 @@ public class Projet extends BaseEntity {
     @Column(name = "budget_total", nullable = false)
     private BigDecimal budgetTotal;
 
+    /** Répartition du budget en rubriques (au plus 90 % du budget, le reste pour les imprévus). */
+    @Column(name = "budget_salaires", precision = 18, scale = 2)
+    private BigDecimal budgetSalaires;
+
+    @Column(name = "budget_activites", precision = 18, scale = 2)
+    private BigDecimal budgetActivites;
+
+    @Column(name = "budget_achats", precision = 18, scale = 2)
+    private BigDecimal budgetAchats;
+
+    @Column(name = "budget_carburant", precision = 18, scale = 2)
+    private BigDecimal budgetCarburant;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "devise", nullable = false, columnDefinition = "devise")
     private Devise devise = Devise.XOF;
