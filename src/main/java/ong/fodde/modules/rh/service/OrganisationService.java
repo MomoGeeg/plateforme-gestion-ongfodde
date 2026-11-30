@@ -60,7 +60,7 @@ public class OrganisationService {
     }
 
     private static final Map<String, String> NOMS_CHEFS = Map.of(
-            "ROLE_SE", "Secrétaire exécutif",
+            "ROLE_SE", "Directeur exécutif",
             "ROLE_RAF", "RAF",
             "ROLE_RESPONSABLE_PROGRAMMES", "Responsable des programmes");
 
@@ -98,7 +98,7 @@ public class OrganisationService {
         String roleChef = r.get().roleDuChef();
         if (roleChef == null) {
             return new PropositionRattachement(pole, null, null, pole == Pole.DIRECTION
-                    ? "Le Secrétaire exécutif n'a pas de supérieur dans l'application."
+                    ? "Le Directeur exécutif n'a pas de supérieur dans l'application."
                     : "Choisissez le responsable du pôle comme supérieur.");
         }
         List<Employe> chefs = userRepository.findAll().stream()
