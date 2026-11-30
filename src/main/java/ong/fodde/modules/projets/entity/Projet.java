@@ -47,6 +47,10 @@ public class Projet extends BaseEntity {
     @Column(name = "bailleur_intermediaire", length = 200)
     private String bailleurIntermediaire;
 
+    /** Axe programmatique du PTA. */
+    @Column(name = "axe_programmatique", length = 200)
+    private String axeProgrammatique;
+
     @Column(name = "date_debut", nullable = false)
     private LocalDate dateDebut;
 

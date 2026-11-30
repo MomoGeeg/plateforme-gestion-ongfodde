@@ -59,7 +59,10 @@ public record ProjetRequest(
     String bailleurPays,
 
     /** Intermédiaire par lequel le bailleur finance le projet (facultatif). */
-    String bailleurIntermediaire
+    String bailleurIntermediaire,
+
+    /** Axe programmatique du PTA (facultatif côté API, demandé dans le formulaire). */
+    String axeProgrammatique
 ) {
     /** Fiche sans répartition du budget. */
     public ProjetRequest(String code, String titre, String description, String objectifGeneral,
@@ -67,7 +70,7 @@ public record ProjetRequest(
                          UUID responsableId, UUID chefProjetId, List<UUID> equipeIds, String bailleur,
                          BigDecimal budgetTotal, List<String> resultats) {
         this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
-                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, null, null, null, null);
+                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, null, null, null, null, null);
     }
 
 
@@ -76,6 +79,6 @@ public record ProjetRequest(
                          String zoneGeographique, LocalDate dateDebut, LocalDate dateFin, Devise devise,
                          UUID responsableId, UUID chefProjetId, List<UUID> equipeIds) {
         this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
-                responsableId, chefProjetId, equipeIds, null, null, null, null, null, null, null);
+                responsableId, chefProjetId, equipeIds, null, null, null, null, null, null, null, null);
     }
 }
