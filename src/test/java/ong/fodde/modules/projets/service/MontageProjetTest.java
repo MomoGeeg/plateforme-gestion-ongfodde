@@ -191,13 +191,13 @@ class MontageProjetTest {
     // ── Coordonnateur désigné après la création ───────────
 
     @Test
-    void unProjetSeCreeSansCoordonnateurMaisNeSeSoumetPasSansLui() {
+    void unProjetSeCreeSansCoordonnateurEtLaSoumissionNeLExigePas() {
         ProjetResponse p = service.creerProjet(new ProjetRequest(null, "Projet", null, "Objectif", null,
                 LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
                 new BigDecimal("5000000"), null), rp);
         assertEquals(null, p.chefProjetId());
         BusinessException e = assertThrows(BusinessException.class, () -> service.soumettre(p.id(), rp));
-        assertTrue(e.getMessage().contains("Chef de projet désigné"));
+        assertFalse(e.getMessage().contains("Chef de projet désigné"));
     }
 
     @Test
@@ -336,7 +336,8 @@ class MontageProjetTest {
         ProjetResponse p = projetComplet();
         var controles = montage.controles(projets.findById(p.id()).orElseThrow());
         assertTrue(controles.stream().filter(c -> c.bloquant()).allMatch(c -> c.ok()));
-        assertFalse(controles.stream().filter(c -> !c.bloquant()).findFirst().orElseThrow().ok());
+        assertFalse(controles.stream().filter(c -> c.libelle().startsWith("Budget couvert par les conventions"))
+                .findFirst().orElseThrow().ok());
     }
 
     @Test

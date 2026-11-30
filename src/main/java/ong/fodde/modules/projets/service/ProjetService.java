@@ -165,9 +165,9 @@ public class ProjetService {
         projet.setDateDebut(request.dateDebut());
         projet.setDateFin(request.dateFin());
         projet.setDevise(request.devise() != null ? request.devise() : Devise.XOF);
-        // Le coordonnateur (chargé de projet) est désigné à la création ou plus tard ; il est
-        // exigé avant la soumission (contrôle « Chef de projet désigné »). Une fiche envoyée
-        // sans coordonnateur garde celui qui est déjà désigné.
+        // Le coordonnateur (chargé de projet) est désigné à la création ou après la validation ;
+        // il n'est pas exigé pour la soumission. Une fiche envoyée sans coordonnateur garde celui
+        // qui est déjà désigné.
         if (request.chefProjetId() != null) {
             verifierCompte(request.chefProjetId());
             projet.setChefProjetId(request.chefProjetId());
