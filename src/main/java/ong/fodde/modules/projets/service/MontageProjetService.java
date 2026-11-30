@@ -152,7 +152,8 @@ public class MontageProjetService {
 
         List<Controle> c = new ArrayList<>();
         c.add(new Controle("Objectif général renseigné", estRempli(p.getObjectifGeneral()), true));
-        c.add(new Controle("Chef de projet désigné", p.getChefProjetId() != null, true));
+        // Non bloquant : le chargé de projet est désigné après la validation (RAF puis Directeur exécutif).
+        c.add(new Controle("Chef de projet désigné", p.getChefProjetId() != null, false));
         c.add(new Controle("Au moins un résultat attendu", !resultats.isEmpty(), true));
         c.add(new Controle("Chaque résultat a au moins une activité",
                 !resultats.isEmpty() && resultats.stream().allMatch(r -> resultatsAvecActivite.contains(r.getId())), true));
