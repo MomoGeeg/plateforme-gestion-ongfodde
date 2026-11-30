@@ -98,7 +98,7 @@ public class ProjetService {
             request.equipeIds().forEach(id -> projet.getEquipe().add(compte(id)));
         }
         ajouterChefAEquipe(projet);
-        definirBailleur(projet, request.bailleur());
+        definirBailleur(projet, request.bailleur(), request.bailleurSigle(), request.bailleurPays());
 
         Projet saved = projetRepository.save(projet);
         historiqueService.enregistrer(TypeDemande.PROJET, saved.getId(), null, StatutProjet.BROUILLON,
@@ -127,17 +127,25 @@ public class ProjetService {
         }
         ajouterChefAEquipe(projet);
         if (request.bailleur() != null && !request.bailleur().isBlank()) {
-            definirBailleur(projet, request.bailleur());
+            definirBailleur(projet, request.bailleur(), request.bailleurSigle(), request.bailleurPays());
         }
         return toResponse(projetRepository.save(projet));
     }
 
-    /** Bailleur du projet, retrouvé par son nom ou enregistré s'il est nouveau. */
-    private void definirBailleur(Projet projet, String nom) {
+    /**
+     * Bailleur du projet : un bailleur déjà enregistré est repris tel quel ; un bailleur nouveau
+     * est créé avec son sigle et son pays, qui sont alors obligatoires.
+     */
+    private void definirBailleur(Projet projet, String nom, String sigle, String pays) {
         String n = nom.trim();
         Bailleur b = bailleurRepository.findByNom(n).orElseGet(() -> {
+            if (sigle == null || sigle.isBlank() || pays == null || pays.isBlank()) {
+                throw new BusinessException("Pour un nouveau bailleur, indiquez le sigle et le pays");
+            }
             Bailleur nouveau = new Bailleur();
             nouveau.setNom(n);
+            nouveau.setSigle(sigle.trim());
+            nouveau.setPays(pays.trim());
             return bailleurRepository.save(nouveau);
         });
         projet.getBailleurs().clear();

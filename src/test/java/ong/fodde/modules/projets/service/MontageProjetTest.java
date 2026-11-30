@@ -86,6 +86,12 @@ class MontageProjetTest {
         rp = compte("ROLE_RESPONSABLE_PROGRAMMES");
         cp = compte("ROLE_CHARGE_PROGRAMME");
         when(bailleurs.save(any())).thenAnswer(i -> i.getArgument(0));
+        // Bailleurs déjà enregistrés : le nom reconnu est repris tel quel.
+        when(bailleurs.findByNom(org.mockito.ArgumentMatchers.anyString())).thenAnswer(i -> {
+            ong.fodde.modules.projets.entity.Bailleur b = new ong.fodde.modules.projets.entity.Bailleur();
+            b.setNom(i.getArgument(0));
+            return Optional.of(b);
+        });
         when(projets.save(any())).thenAnswer(i -> {
             Projet p = i.getArgument(0);
             if (p.getId() == null) {
@@ -242,11 +248,11 @@ class MontageProjetTest {
     void laRepartitionSeSaisitALaCreation() {
         ProjetResponse p = service.creerProjet(new ProjetRequest(null, "Projet", null, null, null,
                 LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
-                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900000"), null, null, null)), rp);
+                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900000"), null, null, null), null, null), rp);
         assertEquals(0, new BigDecimal("900000").compareTo(p.budgetSalaires()));
         assertThrows(BusinessException.class, () -> service.creerProjet(new ProjetRequest(null, "Projet", null,
                 null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
-                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900001"), null, null, null)), rp));
+                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900001"), null, null, null), null, null), rp));
     }
 
     @Test
