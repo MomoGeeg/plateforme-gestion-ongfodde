@@ -81,7 +81,8 @@ public class ProjetService {
         if (request.budgetTotal() == null || request.budgetTotal().signum() <= 0) {
             throw new BusinessException("Le budget du projet doit être supérieur à 0");
         }
-        String code = request.code() == null || request.code().isBlank() ? prochainCode() : request.code().trim();
+        String code = request.code() == null || request.code().isBlank()
+                ? prochainCode(request.dateDebut().getYear()) : request.code().trim();
         if (projetRepository.existsByCode(code)) {
             throw new BusinessException("Un projet avec le code '" + code + "' existe déjà");
         }
@@ -398,8 +399,9 @@ public class ProjetService {
     }
 
     /** PROJ-AAAA-NNN : premier numéro libre de l'année. */
-    String prochainCode() {
-        String prefixe = "PROJ-" + LocalDate.now().getYear() + "-";
+    /** Code suivant pour l'année de début du projet : PROJ-AAAA-NNN. */
+    String prochainCode(int annee) {
+        String prefixe = "PROJ-" + annee + "-";
         int n = 1;
         while (projetRepository.existsByCode(prefixe + String.format("%03d", n))) {
             n++;
