@@ -157,6 +157,8 @@ public class ProjetService {
         projet.setDescription(request.description());
         projet.setObjectifGeneral(request.objectifGeneral());
         projet.setZoneGeographique(request.zoneGeographique());
+        projet.setBailleurIntermediaire(request.bailleurIntermediaire() == null || request.bailleurIntermediaire().isBlank()
+                ? null : request.bailleurIntermediaire().trim());
         projet.setDateDebut(request.dateDebut());
         projet.setDateFin(request.dateFin());
         projet.setDevise(request.devise() != null ? request.devise() : Devise.XOF);

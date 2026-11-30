@@ -56,7 +56,10 @@ public record ProjetRequest(
 
     /** Sigle et pays du bailleur, demandés seulement quand il n'est pas encore enregistré. */
     String bailleurSigle,
-    String bailleurPays
+    String bailleurPays,
+
+    /** Intermédiaire par lequel le bailleur finance le projet (facultatif). */
+    String bailleurIntermediaire
 ) {
     /** Fiche sans répartition du budget. */
     public ProjetRequest(String code, String titre, String description, String objectifGeneral,
@@ -64,7 +67,7 @@ public record ProjetRequest(
                          UUID responsableId, UUID chefProjetId, List<UUID> equipeIds, String bailleur,
                          BigDecimal budgetTotal, List<String> resultats) {
         this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
-                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, null, null, null);
+                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, null, null, null, null);
     }
 
 
@@ -73,6 +76,6 @@ public record ProjetRequest(
                          String zoneGeographique, LocalDate dateDebut, LocalDate dateFin, Devise devise,
                          UUID responsableId, UUID chefProjetId, List<UUID> equipeIds) {
         this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
-                responsableId, chefProjetId, equipeIds, null, null, null, null, null, null);
+                responsableId, chefProjetId, equipeIds, null, null, null, null, null, null, null);
     }
 }

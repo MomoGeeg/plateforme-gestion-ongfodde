@@ -58,6 +58,7 @@ public class ProjetMapper {
             p.getMotifRenvoi(),
             p.getBailleurs().isEmpty() ? null
                     : p.getBailleurs().stream().map(b -> b.getNom()).sorted().collect(java.util.stream.Collectors.joining(", ")),
+            p.getBailleurIntermediaire(),
             depense,
             budget.subtract(depense),
             p.getBudgetSalaires(),

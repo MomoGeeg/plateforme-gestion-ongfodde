@@ -43,6 +43,10 @@ public class Projet extends BaseEntity {
     @Column(name = "zone_geographique", length = 200)
     private String zoneGeographique;
 
+    /** Intermédiaire du bailleur (une autre ONG), facultatif. */
+    @Column(name = "bailleur_intermediaire", length = 200)
+    private String bailleurIntermediaire;
+
     @Column(name = "date_debut", nullable = false)
     private LocalDate dateDebut;
 
