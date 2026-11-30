@@ -81,15 +81,19 @@ public class AlerteService {
             }
         }
 
-        // 2. Projets EN_VALIDATION
-        List<Projet> projetsEnValidation = projetRepository.findByStatut(StatutProjet.EN_VALIDATION);
+        // 2. Projets en validation : le RAF vérifie le budget, puis le SE valide
+        List<Projet> projetsEnValidation = new ArrayList<>(projetRepository.findByStatut(StatutProjet.EN_VALIDATION));
+        projetsEnValidation.addAll(projetRepository.findByStatut(StatutProjet.EN_VALIDATION_SE));
         for (Projet p : projetsEnValidation) {
             String key = "PROJET_VALIDATION_" + p.getId();
+            boolean auSE = p.getStatut() == StatutProjet.EN_VALIDATION_SE;
             upsertAlerte(key,
-                    "Projet en attente de validation : " + p.getTitre(),
-                    "Ce projet nécessite votre approbation avant d'être activé.",
+                    (auSE ? "Projet en attente de validation : " : "Projet en attente de vérification du budget : ")
+                            + p.getTitre(),
+                    auSE ? "Ce projet nécessite votre approbation avant d'être activé."
+                         : "Le RAF doit vérifier le budget avant la validation du Directeur exécutif.",
                     "WARNING", "PROJETS",
-                    "/secretariat/validations");
+                    "/projets/" + p.getId());
             referenceKeysActives.add(key);
         }
 
@@ -119,17 +123,18 @@ public class AlerteService {
     /** Crée l'alerte si elle n'existe pas encore (upsert par referenceKey). */
     private void upsertAlerte(String referenceKey, String titre, String description,
                                String niveau, String module, String lien) {
-        if (alerteRepository.findByReferenceKey(referenceKey).isEmpty()) {
-            Alerte alerte = new Alerte();
-            alerte.setReferenceKey(referenceKey);
-            alerte.setTitre(titre);
-            alerte.setDescription(description);
-            alerte.setNiveau(niveau);
-            alerte.setModule(module);
-            alerte.setLien(lien);
+        var existante = alerteRepository.findByReferenceKey(referenceKey);
+        Alerte alerte = existante.orElseGet(Alerte::new);
+        alerte.setReferenceKey(referenceKey);
+        alerte.setTitre(titre);
+        alerte.setDescription(description);
+        alerte.setNiveau(niveau);
+        alerte.setModule(module);
+        alerte.setLien(lien); // mis à jour aussi pour les alertes déjà créées
+        if (existante.isEmpty()) {
             alerte.setLue(false);
-            alerteRepository.save(alerte);
         }
+        alerteRepository.save(alerte);
     }
 
     // ── Marquer comme lue ─────────────────────────────────────────────────────
