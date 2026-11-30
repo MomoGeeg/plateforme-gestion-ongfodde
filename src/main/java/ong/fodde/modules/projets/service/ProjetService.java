@@ -160,6 +160,8 @@ public class ProjetService {
         projet.setZoneGeographique(request.zoneGeographique());
         projet.setBailleurIntermediaire(request.bailleurIntermediaire() == null || request.bailleurIntermediaire().isBlank()
                 ? null : request.bailleurIntermediaire().trim());
+        projet.setAxeProgrammatique(request.axeProgrammatique() == null || request.axeProgrammatique().isBlank()
+                ? null : request.axeProgrammatique().trim());
         projet.setDateDebut(request.dateDebut());
         projet.setDateFin(request.dateFin());
         projet.setDevise(request.devise() != null ? request.devise() : Devise.XOF);

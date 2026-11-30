@@ -30,6 +30,8 @@ public record ProjetResponse(
     String bailleur,
     /** Intermédiaire du bailleur, facultatif. */
     String bailleurIntermediaire,
+    /** Axe programmatique du PTA. */
+    String axeProgrammatique,
     /** Dépenses validées imputées au projet, déduites du budget. */
     BigDecimal montantDepense,
     BigDecimal budgetRestant,
