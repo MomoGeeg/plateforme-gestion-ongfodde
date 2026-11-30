@@ -28,6 +28,8 @@ public record ProjetResponse(
     String motifRenvoi,
     /** Bailleur(s) de fonds, séparés par une virgule. */
     String bailleur,
+    /** Intermédiaire du bailleur, facultatif. */
+    String bailleurIntermediaire,
     /** Dépenses validées imputées au projet, déduites du budget. */
     BigDecimal montantDepense,
     BigDecimal budgetRestant,
