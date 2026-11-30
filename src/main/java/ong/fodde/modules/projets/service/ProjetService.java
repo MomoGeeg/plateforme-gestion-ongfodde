@@ -177,6 +177,10 @@ public class ProjetService {
     /** Part du budget que les rubriques peuvent recevoir : 10 % restent pour les imprévus. */
     public static final java.math.BigDecimal PART_RUBRIQUES = new java.math.BigDecimal("0.90");
 
+    /** Statuts d'un projet validé par le Directeur exécutif : son budget ne change que par demande validée. */
+    public static final Set<StatutProjet> STATUTS_BUDGET_VALIDE =
+            Set.of(StatutProjet.ACTIF, StatutProjet.SUSPENDU, StatutProjet.EN_CLOTURE);
+
     /** Répartition du budget en rubriques, par le RP (ou l'admin), tant que le projet n'est pas clôturé. */
     public ProjetResponse repartirBudget(UUID id, ong.fodde.modules.projets.dto.RepartitionBudget repartition, User user) {
         if (!droits.aUnRole(user, "ROLE_RESPONSABLE_PROGRAMMES", "ROLE_ADMIN")) {
@@ -186,6 +190,10 @@ public class ProjetService {
         if (projet.getStatut() == StatutProjet.CLOTURE || projet.getStatut() == StatutProjet.ARCHIVE) {
             throw new BusinessException("Le budget d'un projet clôturé ne se répartit plus");
         }
+        if (STATUTS_BUDGET_VALIDE.contains(projet.getStatut())) {
+            throw new BusinessException("Le budget d'un projet validé se modifie par une demande, " +
+                    "validée par le RAF puis par le Directeur exécutif");
+        }
         if (repartition == null) {
             throw new BusinessException("Indiquez la répartition du budget");
         }
@@ -193,11 +201,20 @@ public class ProjetService {
         return toResponse(projetRepository.save(projet));
     }
 
-    /** Contrôle et enregistre la répartition : montants positifs, total au plus 90 % du budget. */
-    private void appliquerRepartition(Projet projet, ong.fodde.modules.projets.dto.RepartitionBudget r) {
+    /** Contrôle puis enregistre la répartition sur le projet. */
+    public void appliquerRepartition(Projet projet, ong.fodde.modules.projets.dto.RepartitionBudget r) {
         if (r == null) {
             return;
         }
+        controlerRepartition(projet, r);
+        projet.setBudgetSalaires(r.salaires());
+        projet.setBudgetActivites(r.activites());
+        projet.setBudgetAchats(r.achats());
+        projet.setBudgetCarburant(r.carburant());
+    }
+
+    /** Contrôle la répartition : montants positifs, total au plus 90 % du budget. Ne modifie rien. */
+    public void controlerRepartition(Projet projet, ong.fodde.modules.projets.dto.RepartitionBudget r) {
         for (java.math.BigDecimal m : new java.math.BigDecimal[] {r.salaires(), r.activites(), r.achats(), r.carburant()}) {
             if (m != null && m.signum() < 0) {
                 throw new BusinessException("Le montant d'une rubrique ne peut pas être négatif");
@@ -209,10 +226,6 @@ public class ProjetService {
                     + plafond.setScale(0, java.math.RoundingMode.DOWN).toPlainString()
                     + " F CFA) : 10 % restent pour les imprévus");
         }
-        projet.setBudgetSalaires(r.salaires());
-        projet.setBudgetActivites(r.activites());
-        projet.setBudgetAchats(r.achats());
-        projet.setBudgetCarburant(r.carburant());
     }
 
     /** Le chef de projet fait partie de l'équipe. */
