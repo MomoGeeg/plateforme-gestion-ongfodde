@@ -470,6 +470,36 @@ public class DocumentService {
 
     // ── Archiver ──────────────────────────────────────────────────────────────
 
+    /**
+     * Supprime définitivement un document, ses versions et leurs fichiers. Réservé à son auteur.
+     * Un document soumis à validation ne se supprime plus une fois validé : il reste à archiver.
+     */
+    public void supprimerDocument(UUID id, User user) {
+        Document document = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document non trouvé : " + id));
+        if (!user.getId().equals(document.getCreatedBy())) {
+            throw new AccessDeniedException("Seul l'auteur du document peut le supprimer");
+        }
+        if (document.getStatut() == StatutDocument.ARCHIVE) {
+            throw new BusinessException("Un document archivé ne peut pas être supprimé");
+        }
+        boolean soumisAValidation = document.getStatut() == StatutDocument.EN_VALIDATION
+                || document.getStatut() == StatutDocument.VALIDE;
+        if (document.isRequiresValidation() && soumisAValidation) {
+            throw new BusinessException(
+                "Ce document a été soumis à validation : il ne peut plus être supprimé, seulement archivé");
+        }
+
+        List<VersionDocument> versions = versionDocumentRepository.findByDocumentId(id);
+        // Base d'abord : si la suppression des fichiers échoue, la transaction est annulée.
+        documentRepository.delete(document);
+        for (VersionDocument version : versions) {
+            if (estStocke(version)) {
+                stockageFichierService.supprimer(version.getUrl());
+            }
+        }
+    }
+
     public DocumentResponse archiverDocument(UUID id) {
         Document document = documentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Document non trouvé : " + id));

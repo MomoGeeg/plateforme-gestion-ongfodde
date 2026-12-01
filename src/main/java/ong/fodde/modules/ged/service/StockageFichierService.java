@@ -65,6 +65,27 @@ public class StockageFichierService {
         }
     }
 
+    /** Supprime un fichier du stockage. Un fichier déjà absent n'est pas une erreur. */
+    public void supprimer(String chemin) {
+        verifierConfiguration();
+        try {
+            restClient.delete()
+                    .uri(objetUri(chemin))
+                    .header("Authorization", "Bearer " + settings.getServiceKey())
+                    .header("apikey", settings.getServiceKey())
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) {
+                return;
+            }
+            throw new StockageException(
+                    "Le stockage n'a pas pu supprimer le fichier (HTTP " + e.getStatusCode().value() + ")", e);
+        } catch (RestClientException e) {
+            throw new StockageException("Stockage des fichiers injoignable", e);
+        }
+    }
+
     private void verifierConfiguration() {
         if (!settings.estConfigure()) {
             throw new StockageException(

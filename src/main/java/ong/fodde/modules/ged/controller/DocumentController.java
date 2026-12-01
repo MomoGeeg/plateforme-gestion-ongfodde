@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -105,6 +106,16 @@ public class DocumentController {
             @PathVariable UUID id,
             @RequestBody Map<String, String> body) {
         return ResponseEntity.ok(documentService.rejeterDocument(id, body.get("motif")));
+    }
+
+    // ── Supprimer (auteur seulement, jamais pendant ou après une validation) ──
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Void> supprimerDocument(@PathVariable UUID id,
+                                                  @AuthenticationPrincipal User currentUser) {
+        documentService.supprimerDocument(id, currentUser);
+        return ResponseEntity.noContent().build();
     }
 
     // ── Archiver ──────────────────────────────────────────────────────────────
