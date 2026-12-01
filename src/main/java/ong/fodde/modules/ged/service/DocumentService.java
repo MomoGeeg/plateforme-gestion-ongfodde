@@ -48,6 +48,9 @@ public class DocumentService {
             TypeDocument.CONVENTION_BAILLEUR
     );
 
+    // Rôles dont les documents sont valides dès le dépôt (RP, RAF, Directeur exécutif)
+    private static final Set<String> ROLES_SANS_VALIDATION = Set.of("ROLE_RESPONSABLE_PROGRAMMES", "ROLE_RAF", "ROLE_SE");
+
     // Rôles super-admins : accès total en lecture + écriture (toujours ajoutés)
     private static final Set<String> SUPER_ROLES = Set.of("ROLE_SE", "ROLE_ADMIN");
 
@@ -148,7 +151,8 @@ public class DocumentService {
 
     // ── Créer un document ──────────────────────────────────────────────────────
 
-    public DocumentResponse creerDocument(DocumentRequest request, UUID createdBy) {
+    public DocumentResponse creerDocument(DocumentRequest request, User auteur) {
+        UUID createdBy = auteur.getId();
         Document document = new Document();
         document.setTitre(request.titre());
         document.setDescription(request.description());
@@ -158,7 +162,9 @@ public class DocumentService {
         document.setVersionActuelle(0);
         document.setCreatedBy(createdBy);
 
-        boolean requiresValidation = VALIDATION_REQUIRED.contains(request.typeDocument());
+        // Les documents du RP, du RAF et du Directeur exécutif sont valides dès le dépôt.
+        boolean requiresValidation = VALIDATION_REQUIRED.contains(request.typeDocument())
+                && rolesDe(auteur).stream().noneMatch(ROLES_SANS_VALIDATION::contains);
         document.setRequiresValidation(requiresValidation);
         // Documents sans workflow de validation → directement VALIDE
         document.setStatut(requiresValidation ? StatutDocument.BROUILLON : StatutDocument.VALIDE);

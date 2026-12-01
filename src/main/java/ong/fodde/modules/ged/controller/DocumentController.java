@@ -50,7 +50,7 @@ public class DocumentController {
             @Valid @RequestBody DocumentRequest request,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(documentService.creerDocument(request, currentUser.getId()));
+                .body(documentService.creerDocument(request, currentUser));
     }
 
     // ── Lister documents accessibles ───────────────────────────────────────────
