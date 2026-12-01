@@ -260,7 +260,9 @@ public class EmployeService {
                 e.getCreatedAt(),
                 contratActif != null ? contratActif.getTypeContrat() : null,
                 contratActif != null ? contratActif.getDateFin() : null,
-                e.getSoldeConges()
+                e.getSoldeConges(),
+                contratActif != null ? contratActif.getId() : null,
+                contratActif != null ? contratActif.getDateDebut() : null
         );
     }
 }

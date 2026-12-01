@@ -30,6 +30,8 @@ public record EmployeResponse(
         // Enrichi depuis le contrat actif (peut être null)
         TypeContrat typeContrat,
         LocalDate dateFinContrat,
-        Integer soldeConges
+        Integer soldeConges,
+        UUID contratId,
+        LocalDate dateDebutContrat
 ) {
 }

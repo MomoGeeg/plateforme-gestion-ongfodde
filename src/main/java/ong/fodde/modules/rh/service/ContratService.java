@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import ong.fodde.modules.rh.dto.ContratModifRequest;
 import ong.fodde.modules.rh.dto.ContratRequest;
 import ong.fodde.modules.rh.dto.ContratResponse;
 import ong.fodde.modules.rh.entity.Contrat;
@@ -136,6 +137,39 @@ public class ContratService {
         }
 
         contrat.setStatut(StatutContrat.RESILIE);
+
+        return toResponse(contratRepository.save(contrat));
+    }
+
+    // Modification d'un contrat existant : les dates et le poste se corrigent ; un CDI ne se modifie pas.
+    public ContratResponse modifierContrat(UUID id, ContratModifRequest request) {
+        Contrat contrat = contratRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Contrat introuvable : " + id));
+
+        if (contrat.getTypeContrat() == TypeContrat.CDI) {
+            throw new BusinessException("Un contrat CDI ne se modifie pas");
+        }
+        if (contrat.getStatut() == StatutContrat.RESILIE) {
+            throw new BusinessException("Un contrat résilié ne se modifie pas");
+        }
+        if (request.dateFin() == null) {
+            throw new BusinessException(
+                "La date de fin est obligatoire pour un contrat de type " + contrat.getTypeContrat()
+            );
+        }
+        if (request.dateFin().isBefore(request.dateDebut())) {
+            throw new BusinessException("La date de fin ne peut pas être antérieure à la date de début");
+        }
+
+        contrat.setDateDebut(request.dateDebut());
+        contrat.setDateFin(request.dateFin());
+        if (request.poste() != null && !request.poste().isBlank()) {
+            contrat.setPoste(request.poste().trim());
+        }
+        // Un contrat expiré dont on repousse la fin redevient actif.
+        if (contrat.getStatut() == StatutContrat.EXPIRE && !request.dateFin().isBefore(LocalDate.now())) {
+            contrat.setStatut(StatutContrat.ACTIF);
+        }
 
         return toResponse(contratRepository.save(contrat));
     }

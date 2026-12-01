@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import ong.fodde.modules.auth.entity.User;
+import ong.fodde.modules.rh.dto.ContratModifRequest;
 import ong.fodde.modules.rh.dto.ContratRequest;
 import ong.fodde.modules.rh.dto.ContratResponse;
 import ong.fodde.modules.rh.service.ContratService;
@@ -65,6 +67,13 @@ public class ContratController {
             @RequestParam LocalDate nouvelleDateFin,
             @RequestParam(required = false) String motif) {
         return ResponseEntity.ok(contratService.renouvelerContrat(id, nouvelleDateFin, motif));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ContratResponse> modifierContrat(@PathVariable UUID id,
+                                                           @Valid @RequestBody ContratModifRequest request) {
+        return ResponseEntity.ok(contratService.modifierContrat(id, request));
     }
 
     @PatchMapping("/{id}/resilier")
