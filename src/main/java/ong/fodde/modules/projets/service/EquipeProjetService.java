@@ -42,6 +42,8 @@ public class EquipeProjetService {
     private static final Set<Pole> POLES_EXCLUS = Set.of(Pole.DIRECTION, Pole.RAF);
     /** Le responsable des programmes pilote le portefeuille : il ne fait pas partie d'une équipe. */
     private static final String POSTE_RESPONSABLE_PROGRAMMES = "responsable des programmes";
+    /** Les chauffeurs sont au département RAF (logistique), mais un projet peut en recruter. */
+    private static final String POSTE_CHAUFFEUR = "chauffeur";
 
     private final EquipeProjetEmployeRepository equipes;
     private final ProjetRepository projets;
@@ -118,11 +120,14 @@ public class EquipeProjetService {
         if (e.getStatut() == StatutEmploye.PARTI || e.getPole() == null) {
             return false;
         }
-        if (POLES_EXCLUS.contains(e.getPole())) {
+        String poste = e.getPoste() == null ? "" : e.getPoste().toLowerCase(Locale.FRENCH);
+        if (poste.contains(POSTE_RESPONSABLE_PROGRAMMES)) {
             return false;
         }
-        String poste = e.getPoste() == null ? "" : e.getPoste().toLowerCase(Locale.FRENCH);
-        return !poste.contains(POSTE_RESPONSABLE_PROGRAMMES);
+        if (POLES_EXCLUS.contains(e.getPole())) {
+            return poste.contains(POSTE_CHAUFFEUR);
+        }
+        return true;
     }
 
     private MembreEquipe membre(Employe e, FonctionEquipe fonction) {
