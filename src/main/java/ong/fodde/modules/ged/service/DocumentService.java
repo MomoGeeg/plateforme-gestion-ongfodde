@@ -515,6 +515,9 @@ public class DocumentService {
                         .map(u -> u.getPrenom() + " " + u.getNom())
                         .orElse(null);
 
+        VersionDocument derniere = versionDocumentRepository
+                .findByDocumentIdOrderByVersionDesc(d.getId()).stream().findFirst().orElse(null);
+
         return new DocumentResponse(
                 d.getId(),
                 d.getTitre(),
@@ -532,7 +535,9 @@ public class DocumentService {
                 d.getValideParId(),
                 d.getCreatedBy(),
                 createdByNom,
-                d.getCreatedAt()
+                d.getCreatedAt(),
+                derniere == null ? null : derniere.getId(),
+                derniere != null && estStocke(derniere)
         );
     }
 
