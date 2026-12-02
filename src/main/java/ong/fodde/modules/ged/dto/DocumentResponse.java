@@ -24,6 +24,10 @@ public record DocumentResponse(
         UUID valideParId,
         UUID createdBy,
         String createdByNom,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        /** Version la plus récente (pour l'ouvrir depuis la liste), null si aucune. */
+        UUID versionActuelleId,
+        /** true si le fichier de la version actuelle est stocké et téléchargeable. */
+        boolean fichierDisponible
 ) {
 }
