@@ -35,7 +35,6 @@ public final class ProgrammeDtos {
 
     /** Fiche programme (maquette RP_ProgrammeFiche). */
     public record ProgrammeRequest(
-            @NotBlank @Size(max = 30) String code,
             @NotBlank @Size(max = 300) String titre,
             String description,
             @NotBlank String objectifGeneral,
@@ -44,8 +43,7 @@ public final class ProgrammeDtos {
             List<String> zones,
             @Valid List<FinancementRequest> financements,
             @NotNull UUID coordinateurId,
-            @NotNull StatutProgramme statut,
-            LocalDate dateDebut,
+            @NotNull LocalDate dateDebut,
             LocalDate dateFin) {
     }
 
@@ -66,6 +64,8 @@ public final class ProgrammeDtos {
             LocalDate dateDebut,
             LocalDate dateFin,
             Integer dureeMois,
+            boolean valideRaf,
+            boolean valideSe,
             long nombreDeProjets,
             BigDecimal budgetTotal) {
     }

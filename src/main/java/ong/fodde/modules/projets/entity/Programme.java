@@ -68,9 +68,16 @@ public class Programme {
     @Column(name = "coordinateur_id", columnDefinition = "uuid")
     private UUID coordinateurId;
 
+    /** Validations requises avant le statut en cours : celle du RAF et celle du Directeur exécutif. */
+    @Column(name = "valide_raf", nullable = false)
+    private boolean valideRaf = false;
+
+    @Column(name = "valide_se", nullable = false)
+    private boolean valideSe = false;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", length = 30, nullable = false)
-    private StatutProgramme statut = StatutProgramme.EN_PREPARATION;
+    private StatutProgramme statut = StatutProgramme.BROUILLON;
 
     @Column(name = "date_debut")
     private LocalDate dateDebut;
