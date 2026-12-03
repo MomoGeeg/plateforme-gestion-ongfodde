@@ -107,4 +107,8 @@ public class Projet extends BaseEntity {
         inverseJoinColumns = @JoinColumn(name = "user_id", columnDefinition = "uuid")
     )
     private Set<User> equipe = new HashSet<>();
+
+    /** Programme auquel le projet est rattaché (facultatif tant que le projet n'est pas soumis). */
+    @Column(name = "programme_id", columnDefinition = "uuid")
+    private UUID programmeId;
 }
