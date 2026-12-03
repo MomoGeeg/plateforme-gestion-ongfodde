@@ -43,5 +43,7 @@ public record ProjetResponse(
     /** Somme des rubriques, plafond des rubriques (90 % du budget) et réserve pour imprévus (10 %). */
     BigDecimal budgetReparti,
     BigDecimal plafondRubriques,
-    BigDecimal reserveImprevus
+    BigDecimal reserveImprevus,
+    /** Programme de rattachement, vide si le projet n'est pas rattaché. */
+    UUID programmeId
 ) {}

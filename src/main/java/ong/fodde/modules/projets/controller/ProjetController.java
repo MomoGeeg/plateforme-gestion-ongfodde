@@ -27,6 +27,8 @@ import ong.fodde.modules.projets.dto.MontageDtos.PersonneResponse;
 import ong.fodde.modules.projets.dto.ProjetRequest;
 import ong.fodde.modules.projets.dto.ProjetResponse;
 import ong.fodde.modules.projets.entity.StatutProjet;
+import ong.fodde.modules.projets.repository.ProgrammeRepository;
+import ong.fodde.shared.exception.BusinessException;
 import ong.fodde.modules.projets.service.ProjetService;
 
 /** Fiche projet, équipe et circuit de validation. L'auteur vient toujours du jeton. */
@@ -35,15 +37,25 @@ import ong.fodde.modules.projets.service.ProjetService;
 public class ProjetController {
 
     private final ProjetService projetService;
+    private final ProgrammeRepository programmeRepository;
 
-    public ProjetController(ProjetService projetService) {
+    public ProjetController(ProjetService projetService, ProgrammeRepository programmeRepository) {
         this.projetService = projetService;
+        this.programmeRepository = programmeRepository;
+    }
+
+    /** Le programme de rattachement, s'il est indiqué, doit exister. */
+    private void verifierProgramme(ProjetRequest request) {
+        if (request.programmeId() != null && !programmeRepository.existsById(request.programmeId())) {
+            throw new BusinessException("Programme introuvable");
+        }
     }
 
     @PostMapping
     @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ProjetResponse> creerProjet(@Valid @RequestBody ProjetRequest request,
                                                       @AuthenticationPrincipal User user) {
+        verifierProgramme(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(projetService.creerProjet(request, user));
     }
 
@@ -83,6 +95,7 @@ public class ProjetController {
     @PreAuthorize("isAuthenticated()")
     public ProjetResponse modifierProjet(@PathVariable UUID id, @Valid @RequestBody ProjetRequest request,
                                          @AuthenticationPrincipal User user) {
+        verifierProgramme(request);
         return projetService.modifierProjet(id, request, user);
     }
 
