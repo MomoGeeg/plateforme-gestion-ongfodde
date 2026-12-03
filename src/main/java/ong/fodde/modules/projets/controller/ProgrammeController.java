@@ -19,7 +19,7 @@ import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeRequest;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeResponse;
 import ong.fodde.modules.projets.service.ProgrammeService;
 
-/** Programmes : lecture pour le pilotage, écriture pour le responsable des programmes et l'administrateur. */
+/** Programmes : lecture pour le pilotage, écriture pour le responsable des programmes*/
 @RestController
 @RequestMapping("/api/programmes")
 public class ProgrammeController {
@@ -31,25 +31,25 @@ public class ProgrammeController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF')")
     public List<ProgrammeResponse> lister() {
         return programmeService.lister();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF')")
     public ProgrammeResponse lire(@PathVariable UUID id) {
         return programmeService.lire(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES')")
     public ResponseEntity<ProgrammeResponse> creer(@Valid @RequestBody ProgrammeRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(programmeService.creer(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES')")
     public ProgrammeResponse modifier(@PathVariable UUID id, @Valid @RequestBody ProgrammeRequest request) {
         return programmeService.modifier(id, request);
     }
