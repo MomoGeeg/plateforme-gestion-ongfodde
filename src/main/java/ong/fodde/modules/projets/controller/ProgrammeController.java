@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeRequest;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeResponse;
+import ong.fodde.modules.projets.dto.ProgrammePilotageDtos.PilotageResponse;
+import ong.fodde.modules.projets.service.ProgrammePilotageService;
 import ong.fodde.modules.projets.service.ProgrammeService;
 
 /** Programmes : lecture pour le pilotage, écriture pour le responsable des programmes*/
@@ -27,8 +29,10 @@ import ong.fodde.modules.projets.service.ProgrammeService;
 public class ProgrammeController {
 
     private final ProgrammeService programmeService;
+    private final ProgrammePilotageService pilotageService;
 
-    public ProgrammeController(ProgrammeService programmeService) {
+    public ProgrammeController(ProgrammeService programmeService, ProgrammePilotageService pilotageService) {
+        this.pilotageService = pilotageService;
         this.programmeService = programmeService;
     }
 
@@ -42,6 +46,12 @@ public class ProgrammeController {
     @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF')")
     public ProgrammeResponse lire(@PathVariable UUID id) {
         return programmeService.lire(id);
+    }
+
+    @GetMapping("/{id}/pilotage")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF')")
+    public PilotageResponse pilotage(@PathVariable UUID id) {
+        return pilotageService.pilotage(id);
     }
 
     @PostMapping
