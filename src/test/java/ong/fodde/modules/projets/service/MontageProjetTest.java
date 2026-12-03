@@ -248,11 +248,11 @@ class MontageProjetTest {
     void laRepartitionSeSaisitALaCreation() {
         ProjetResponse p = service.creerProjet(new ProjetRequest(null, "Projet", null, null, null,
                 LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
-                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900000"), null, null, null), null, null, null, null, null), rp);
+                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900000"), null, null, null), null, null, null, null), rp);
         assertEquals(0, new BigDecimal("900000").compareTo(p.budgetSalaires()));
         assertThrows(BusinessException.class, () -> service.creerProjet(new ProjetRequest(null, "Projet", null,
                 null, null, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1), null, null, null, null, "AFD",
-                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900001"), null, null, null), null, null, null, null, null), rp));
+                new BigDecimal("1000000"), null, new ong.fodde.modules.projets.dto.RepartitionBudget(new BigDecimal("900001"), null, null, null), null, null, null, null), rp));
     }
 
     @Test

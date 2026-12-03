@@ -165,7 +165,6 @@ public class ProjetService {
         projet.setDateDebut(request.dateDebut());
         projet.setDateFin(request.dateFin());
         projet.setDevise(request.devise() != null ? request.devise() : Devise.XOF);
-        projet.setProgrammeId(request.programmeId());
         // Le coordonnateur (chargé de projet) est désigné à la création ou après la validation ;
         // il n'est pas exigé pour la soumission. Une fiche envoyée sans coordonnateur garde celui
         // qui est déjà désigné.

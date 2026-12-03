@@ -10,7 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeRequest;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeResponse;
 import ong.fodde.modules.projets.entity.Programme;
+import ong.fodde.modules.projets.entity.Projet;
 import ong.fodde.modules.projets.repository.ProgrammeRepository;
+import ong.fodde.modules.projets.repository.ProjetRepository;
 import ong.fodde.shared.exception.BusinessException;
 import ong.fodde.shared.exception.ResourceNotFoundException;
 
@@ -18,9 +20,36 @@ import ong.fodde.shared.exception.ResourceNotFoundException;
 public class ProgrammeService {
 
     private final ProgrammeRepository programmeRepository;
+    private final ProjetRepository projetRepository;
 
-    public ProgrammeService(ProgrammeRepository programmeRepository) {
+    public ProgrammeService(ProgrammeRepository programmeRepository, ProjetRepository projetRepository) {
         this.programmeRepository = programmeRepository;
+        this.projetRepository = projetRepository;
+    }
+
+    /** Rattache un projet au programme (un projet n'appartient qu'à un programme : il est déplacé s'il l'était). */
+    @Transactional
+    public ProgrammeResponse rattacher(UUID programmeId, UUID projetId) {
+        Programme programme = trouver(programmeId);
+        Projet projet = projetRepository.findById(projetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Projet non trouvé : " + projetId));
+        projet.setProgrammeId(programme.getId());
+        projetRepository.save(projet);
+        return toResponse(programme);
+    }
+
+    /** Retire un projet du programme ; le projet reste, il n'est plus rattaché. */
+    @Transactional
+    public ProgrammeResponse detacher(UUID programmeId, UUID projetId) {
+        Programme programme = trouver(programmeId);
+        Projet projet = projetRepository.findById(projetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Projet non trouvé : " + projetId));
+        if (!programme.getId().equals(projet.getProgrammeId())) {
+            throw new BusinessException("Ce projet n'appartient pas à ce programme");
+        }
+        projet.setProgrammeId(null);
+        projetRepository.save(projet);
+        return toResponse(programme);
     }
 
     @Transactional(readOnly = true)
