@@ -1,6 +1,7 @@
 package ong.fodde.modules.projets.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -13,6 +14,7 @@ import ong.fodde.modules.projets.dto.ProgrammeDtos.FinancementResponse;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeRequest;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeResponse;
 import ong.fodde.modules.projets.entity.Programme;
+import ong.fodde.modules.projets.entity.StatutProgramme;
 import ong.fodde.modules.projets.entity.ProgrammeFinancement;
 import ong.fodde.modules.projets.entity.ProgrammeObjectif;
 import ong.fodde.modules.projets.entity.Projet;
@@ -36,31 +38,73 @@ public class ProgrammeService {
         this.bailleurRepository = bailleurRepository;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ProgrammeResponse> lister() {
-        return programmeRepository.findAll().stream().map(this::toResponse).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public ProgrammeResponse lire(UUID id) {
-        return toResponse(trouver(id));
+        return programmeRepository.findAll().stream().map(this::cloturerSiTermine).map(this::toResponse).toList();
     }
 
     @Transactional
-    public ProgrammeResponse creer(ProgrammeRequest request) {
-        if (programmeRepository.existsByCode(request.code())) {
-            throw new BusinessException("Un programme porte déjà le code " + request.code());
+    public ProgrammeResponse lire(UUID id) {
+        return toResponse(cloturerSiTermine(trouver(id)));
+    }
+
+    /** Un programme en cours dont la date de fin est passée passe clôturé. */
+    private Programme cloturerSiTermine(Programme p) {
+        if (p.getStatut() == StatutProgramme.EN_COURS && p.getDateFin() != null && p.getDateFin().isBefore(LocalDate.now())) {
+            p.setStatut(StatutProgramme.CLOTURE);
+            return programmeRepository.save(p);
         }
+        return p;
+    }
+
+    /** Création : code PRG-AAAA-NNN attribué par le système, statut brouillon. */
+    @Transactional
+    public ProgrammeResponse creer(ProgrammeRequest request) {
         Programme programme = new Programme();
+        int annee = request.dateDebut() != null ? request.dateDebut().getYear() : LocalDate.now().getYear();
+        programme.setCode(prochainCode(annee));
+        programme.setStatut(StatutProgramme.BROUILLON);
         appliquer(programme, request);
+        return toResponse(programmeRepository.save(programme));
+    }
+
+    /** Le code suit la forme des projets : PRG-AAAA-NNN, premier numéro libre de l'année. */
+    String prochainCode(int annee) {
+        String prefixe = "PRG-" + annee + "-";
+        int n = 1;
+        while (programmeRepository.existsByCode(prefixe + String.format("%03d", n))) {
+            n++;
+        }
+        return prefixe + String.format("%03d", n);
+    }
+
+    /** Le responsable des programmes soumet la fiche au Directeur exécutif. */
+    @Transactional
+    public ProgrammeResponse soumettre(UUID id) {
+        Programme programme = trouver(id);
+        if (programme.getStatut() != StatutProgramme.BROUILLON) {
+            throw new BusinessException("Seul un programme en brouillon peut être soumis");
+        }
+        programme.setStatut(StatutProgramme.EN_VALIDATION);
+        return toResponse(programmeRepository.save(programme));
+    }
+
+    /** Le Directeur exécutif valide le programme : il passe en cours. */
+    @Transactional
+    public ProgrammeResponse valider(UUID id) {
+        Programme programme = trouver(id);
+        if (programme.getStatut() != StatutProgramme.EN_VALIDATION) {
+            throw new BusinessException("Seul un programme soumis peut être validé");
+        }
+        programme.setStatut(StatutProgramme.EN_COURS);
         return toResponse(programmeRepository.save(programme));
     }
 
     @Transactional
     public ProgrammeResponse modifier(UUID id, ProgrammeRequest request) {
         Programme programme = trouver(id);
-        if (!programme.getCode().equals(request.code()) && programmeRepository.existsByCode(request.code())) {
-            throw new BusinessException("Un programme porte déjà le code " + request.code());
+        if (programme.getStatut() == StatutProgramme.CLOTURE) {
+            throw new BusinessException("Un programme clôturé ne se modifie plus");
         }
         appliquer(programme, request);
         return toResponse(programmeRepository.save(programme));
@@ -110,7 +154,6 @@ public class ProgrammeService {
         if (objectifs.isEmpty()) {
             throw new BusinessException("Ajoutez au moins un objectif spécifique");
         }
-        programme.setCode(request.code().trim());
         programme.setTitre(request.titre().trim());
         programme.setDescription(blanc(request.description()));
         programme.setObjectifGeneral(request.objectifGeneral().trim());
@@ -118,7 +161,6 @@ public class ProgrammeService {
         programme.setZones(new java.util.ArrayList<>(request.zones() == null ? List.of()
                 : request.zones().stream().map(String::trim).filter(z -> !z.isEmpty()).distinct().toList()));
         programme.setCoordinateurId(request.coordinateurId());
-        programme.setStatut(request.statut());
         programme.setDateDebut(request.dateDebut());
         programme.setDateFin(request.dateFin());
 

@@ -70,7 +70,7 @@ public class Programme {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", length = 30, nullable = false)
-    private StatutProgramme statut = StatutProgramme.EN_PREPARATION;
+    private StatutProgramme statut = StatutProgramme.BROUILLON;
 
     @Column(name = "date_debut")
     private LocalDate dateDebut;

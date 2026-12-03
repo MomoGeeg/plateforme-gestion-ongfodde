@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -61,6 +62,20 @@ public class ProgrammeController {
     @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES')")
     public ProgrammeResponse detacher(@PathVariable UUID id, @PathVariable UUID projetId) {
         return programmeService.detacher(id, projetId);
+    }
+
+    /** Soumission au Directeur exécutif : réservée au responsable des programmes. */
+    @PatchMapping("/{id}/soumettre")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES')")
+    public ProgrammeResponse soumettre(@PathVariable UUID id) {
+        return programmeService.soumettre(id);
+    }
+
+    /** Validation : réservée au Directeur exécutif (ROLE_SE). */
+    @PatchMapping("/{id}/valider")
+    @PreAuthorize("hasAnyAuthority('ROLE_SE')")
+    public ProgrammeResponse valider(@PathVariable UUID id) {
+        return programmeService.valider(id);
     }
 
     @PutMapping("/{id}")
