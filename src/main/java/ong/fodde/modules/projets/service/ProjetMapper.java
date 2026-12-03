@@ -68,7 +68,8 @@ public class ProjetMapper {
             p.getBudgetCarburant(),
             repartition(p).total(),
             budget.multiply(ProjetService.PART_RUBRIQUES),
-            budget.subtract(budget.multiply(ProjetService.PART_RUBRIQUES))
+            budget.subtract(budget.multiply(ProjetService.PART_RUBRIQUES)),
+            p.getProgrammeId()
         );
     }
 }
