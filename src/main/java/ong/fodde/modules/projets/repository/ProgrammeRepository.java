@@ -19,6 +19,17 @@ public interface ProgrammeRepository extends JpaRepository<Programme, UUID> {
     @Query("SELECT COALESCE(SUM(p.budgetTotal), 0) FROM Projet p WHERE p.programmeId = :id AND p.isDeleted = false")
     BigDecimal budgetDesProjets(@Param("id") UUID id);
 
+    /** Dépenses validées des projets du programme imputées au bailleur (via les bailleurs du projet). */
+    @Query(value = """
+            SELECT COALESCE(SUM(d.montant), 0)
+            FROM depenses d
+            JOIN projets p ON p.id = d.projet_id
+            JOIN projet_bailleurs pb ON pb.projet_id = p.id
+            WHERE p.programme_id = :id AND pb.bailleur_id = :bailleurId
+              AND d.statut = 'VALIDEE' AND d.is_deleted = false AND p.is_deleted = false
+            """, nativeQuery = true)
+    BigDecimal depenseValideeDuBailleur(@Param("id") UUID id, @Param("bailleurId") UUID bailleurId);
+
     /** Nombre de projets rattachés au programme. */
     @Query("SELECT COUNT(p) FROM Projet p WHERE p.programmeId = :id AND p.isDeleted = false")
     long nombreDeProjets(@Param("id") UUID id);
