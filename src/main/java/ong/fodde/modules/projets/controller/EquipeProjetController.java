@@ -19,10 +19,9 @@ import ong.fodde.modules.projets.dto.EquipeProjetDtos.CandidatEquipe;
 import ong.fodde.modules.projets.dto.EquipeProjetDtos.MembreEquipe;
 import ong.fodde.modules.projets.service.EquipeProjetService;
 
-/** Équipe d'un projet constituée par la RH. */
+/** Équipe d'un projet : constituée par la RH seule, lisible par les responsables du projet. */
 @RestController
 @RequestMapping("/api/projets/{projetId}/equipe-employes")
-@PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
 public class EquipeProjetController {
 
     private final EquipeProjetService service;
@@ -31,23 +30,28 @@ public class EquipeProjetController {
         this.service = service;
     }
 
+    /** Lecture : la RH, les responsables du projet et le suivi voient l'équipe avec les postes. */
     @GetMapping
+    @PreAuthorize("hasAnyAuthority('ROLE_RH', 'ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF')")
     public List<MembreEquipe> lister(@PathVariable UUID projetId) {
         return service.lister(projetId);
     }
 
     @GetMapping("/candidats")
+    @PreAuthorize("hasAuthority('ROLE_RH')")
     public List<CandidatEquipe> candidats(@PathVariable UUID projetId) {
         return service.candidats(projetId);
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ROLE_RH')")
     public ResponseEntity<MembreEquipe> ajouter(@PathVariable UUID projetId,
                                                 @Valid @RequestBody AjoutMembre requete) {
         return ResponseEntity.ok(service.ajouter(projetId, requete));
     }
 
     @DeleteMapping("/{employeId}")
+    @PreAuthorize("hasAuthority('ROLE_RH')")
     public ResponseEntity<Void> retirer(@PathVariable UUID projetId, @PathVariable UUID employeId) {
         service.retirer(projetId, employeId);
         return ResponseEntity.noContent().build();
