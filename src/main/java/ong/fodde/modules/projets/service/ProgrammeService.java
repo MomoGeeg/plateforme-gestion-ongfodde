@@ -122,7 +122,14 @@ public class ProgrammeService {
         if (programme.getStatut() == StatutProgramme.CLOTURE) {
             throw new BusinessException("Un programme clôturé ne se modifie plus");
         }
+        boolean enCours = programme.getStatut() == StatutProgramme.EN_COURS;
         appliquer(programme, request);
+        // Une modification d un programme en cours doit être validée à nouveau par le RAF et le Directeur exécutif.
+        if (enCours) {
+            programme.setStatut(StatutProgramme.EN_VALIDATION);
+            programme.setValideRaf(false);
+            programme.setValideSe(false);
+        }
         return toResponse(programmeRepository.save(programme));
     }
 
