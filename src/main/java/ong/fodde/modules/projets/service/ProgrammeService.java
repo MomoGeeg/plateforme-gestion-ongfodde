@@ -61,8 +61,7 @@ public class ProgrammeService {
     @Transactional
     public ProgrammeResponse creer(ProgrammeRequest request) {
         Programme programme = new Programme();
-        int annee = request.dateDebut() != null ? request.dateDebut().getYear() : LocalDate.now().getYear();
-        programme.setCode(prochainCode(annee));
+        programme.setCode(prochainCode(request.dateDebut().getYear()));
         programme.setStatut(StatutProgramme.BROUILLON);
         appliquer(programme, request);
         return toResponse(programmeRepository.save(programme));
@@ -89,14 +88,31 @@ public class ProgrammeService {
         return toResponse(programmeRepository.save(programme));
     }
 
-    /** Le Directeur exécutif valide le programme : il passe en cours. */
+    /** Validation du RAF. Le programme passe en cours quand le RAF et le Directeur exécutif ont validé. */
     @Transactional
-    public ProgrammeResponse valider(UUID id) {
+    public ProgrammeResponse validerRaf(UUID id) {
+        return valider(id, true);
+    }
+
+    /** Validation du Directeur exécutif. Le programme passe en cours quand le RAF et lui ont validé. */
+    @Transactional
+    public ProgrammeResponse validerSe(UUID id) {
+        return valider(id, false);
+    }
+
+    private ProgrammeResponse valider(UUID id, boolean parLeRaf) {
         Programme programme = trouver(id);
         if (programme.getStatut() != StatutProgramme.EN_VALIDATION) {
             throw new BusinessException("Seul un programme soumis peut être validé");
         }
-        programme.setStatut(StatutProgramme.EN_COURS);
+        if (parLeRaf) {
+            programme.setValideRaf(true);
+        } else {
+            programme.setValideSe(true);
+        }
+        if (programme.isValideRaf() && programme.isValideSe()) {
+            programme.setStatut(StatutProgramme.EN_COURS);
+        }
         return toResponse(programmeRepository.save(programme));
     }
 
@@ -212,6 +228,7 @@ public class ProgrammeService {
                 List.copyOf(p.getZones()),
                 financements, montantFinance, p.getCoordinateurId(), p.getStatut(),
                 p.getDateDebut(), p.getDateFin(), duree,
+                p.isValideRaf(), p.isValideSe(),
                 programmeRepository.nombreDeProjets(p.getId()),
                 programmeRepository.budgetDesProjets(p.getId()));
     }

@@ -43,7 +43,7 @@ public final class ProgrammeDtos {
             List<String> zones,
             @Valid List<FinancementRequest> financements,
             @NotNull UUID coordinateurId,
-            LocalDate dateDebut,
+            @NotNull LocalDate dateDebut,
             LocalDate dateFin) {
     }
 
@@ -64,6 +64,8 @@ public final class ProgrammeDtos {
             LocalDate dateDebut,
             LocalDate dateFin,
             Integer dureeMois,
+            boolean valideRaf,
+            boolean valideSe,
             long nombreDeProjets,
             BigDecimal budgetTotal) {
     }

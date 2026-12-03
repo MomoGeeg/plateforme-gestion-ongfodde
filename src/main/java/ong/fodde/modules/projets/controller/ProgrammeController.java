@@ -71,11 +71,18 @@ public class ProgrammeController {
         return programmeService.soumettre(id);
     }
 
-    /** Validation : réservée au Directeur exécutif (ROLE_SE). */
-    @PatchMapping("/{id}/valider")
+    /** Validation par le RAF. */
+    @PatchMapping("/{id}/valider-raf")
+    @PreAuthorize("hasAnyAuthority('ROLE_RAF')")
+    public ProgrammeResponse validerRaf(@PathVariable UUID id) {
+        return programmeService.validerRaf(id);
+    }
+
+    /** Validation par le Directeur exécutif (ROLE_SE). */
+    @PatchMapping("/{id}/valider-se")
     @PreAuthorize("hasAnyAuthority('ROLE_SE')")
-    public ProgrammeResponse valider(@PathVariable UUID id) {
-        return programmeService.valider(id);
+    public ProgrammeResponse validerSe(@PathVariable UUID id) {
+        return programmeService.validerSe(id);
     }
 
     @PutMapping("/{id}")
