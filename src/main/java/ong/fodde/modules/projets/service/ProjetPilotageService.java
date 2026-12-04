@@ -61,8 +61,8 @@ public class ProjetPilotageService {
         }
 
         Object[] act = (Object[]) em.createNativeQuery(
-                "select count(*), count(*) filter (where statut = 'REALISEE'), "
-                + "count(*) filter (where statut_validation = 'PLANIFIEE') "
+                "select count(*) filter (where parent_id is not null), count(*) filter (where parent_id is not null and statut = 'REALISEE'), "
+                + "count(*) filter (where parent_id is not null and statut_validation = 'SOUMISE') "
                 + "from activites where projet_id = :id and is_deleted = false")
                 .setParameter("id", projetId).getSingleResult();
         SousActivitesResume sousActivites = new SousActivitesResume(num(act[0]), num(act[1]), num(act[2]));
