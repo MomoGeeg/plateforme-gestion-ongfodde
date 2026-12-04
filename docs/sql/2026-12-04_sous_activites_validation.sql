@@ -1,5 +1,5 @@
 -- Sous-activités : code SA-NNNN, circuit de validation RP puis RAF, budget par rubrique.
--- PROPOSITION, NON APPLIQUÉE. À relire et à valider avant exécution.
+-- Appliquée en production le 2026-12-04 (migration sous_activites_validation), après accord de l'utilisateur.
 --
 -- Hypothèse : une sous-activité est une ligne de activites dont parent_id n'est pas nul
 -- (l'activité du projet est le parent). Les lignes sans parent_id restent des activités.
@@ -29,9 +29,10 @@ update activites
 create unique index if not exists ux_activites_code on activites(code) where code is not null;
 
 -- 4. Statuts de validation (DEBLOQUEE_RAF est ramené à VALIDEE_RAF : à confirmer)
-update activites set statut_validation = 'VALIDEE_RAF' where statut_validation = 'DEBLOQUEE_RAF';
 
 alter table activites drop constraint if exists activites_statut_validation_check;
+
+update activites set statut_validation = 'VALIDEE_RAF' where statut_validation = 'DEBLOQUEE_RAF';
 alter table activites add constraint activites_statut_validation_check
   check (statut_validation in ('PLANIFIEE', 'SOUMISE', 'VALIDEE_RP', 'VALIDEE_RAF', 'RENVOYEE'));
 
