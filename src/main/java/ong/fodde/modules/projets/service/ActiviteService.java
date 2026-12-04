@@ -1,6 +1,7 @@
 package ong.fodde.modules.projets.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import ong.fodde.modules.projets.entity.Perimetre;
 import ong.fodde.modules.projets.entity.Projet;
 import ong.fodde.modules.projets.entity.StatutActivite;
 import ong.fodde.modules.projets.entity.StatutProjet;
+import ong.fodde.modules.projets.entity.StatutValidationActivite;
 import ong.fodde.modules.projets.entity.TypeActivite;
 import ong.fodde.modules.projets.entity.TypePiece;
 import ong.fodde.modules.projets.repository.ActiviteRepository;
@@ -73,6 +75,11 @@ public class ActiviteService {
         activite.setStatut(StatutActivite.PLANIFIEE);
         activite.setTauxAvancement(0);
         remplir(activite, projet, request);
+        if (request.parentId() != null) {
+            activite.setCode(codeSousActivite());
+            activite.setStatutValidation(StatutValidationActivite.SOUMISE);
+            activite.setSoumiseLe(LocalDateTime.now());
+        }
         if (parAnimateur) {
             activite.setResponsableId(user.getId());
         }
@@ -194,6 +201,11 @@ public class ActiviteService {
         Activite activite = activite(id);
         droits.verifierMontage(projet(activite.getProjetId()), user);
         activiteRepository.delete(activite);
+    }
+
+    /** Référence SA-NNNN, unique et sans trou (séquence de la base). */
+    private String codeSousActivite() {
+        return String.format("SA-%04d", activiteRepository.prochainNumeroSousActivite());
     }
 
     private void verifierPlanification(Projet projet, User user) {
