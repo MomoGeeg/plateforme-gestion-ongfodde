@@ -2,6 +2,7 @@ package ong.fodde.modules.projets.entity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -98,4 +99,37 @@ public class Activite extends BaseEntity {
 
     @Column(name = "indicateurs", columnDefinition = "text")
     private String indicateurs;
+
+    /** Référence d'une sous-activité (SA-NNNN) ; vide pour une activité. */
+    @Column(name = "code", length = 12)
+    private String code;
+
+    /** Cible chiffrée de l'activité (la colonne cible reste un texte libre). */
+    @Column(name = "cible_valeur")
+    private Integer cibleValeur;
+
+    /** Circuit de validation d'une sous-activité : RP, puis RAF. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "statut_validation", nullable = false, length = 20)
+    private StatutValidationActivite statutValidation = StatutValidationActivite.PLANIFIEE;
+
+    @Column(name = "soumise_le")
+    private LocalDateTime soumiseLe;
+
+    @Column(name = "valide_rp_par", columnDefinition = "uuid")
+    private UUID valideRpPar;
+
+    @Column(name = "date_valide_rp")
+    private LocalDateTime dateValideRp;
+
+    /** RAF qui a validé la sous-activité (colonne validee_par). */
+    @Column(name = "validee_par", columnDefinition = "uuid")
+    private UUID valideeParRaf;
+
+    @Column(name = "date_validation")
+    private LocalDateTime dateValidationRaf;
+
+    /** Motif du dernier renvoi (obligatoire) ; colonne motif_validation. */
+    @Column(name = "motif_validation", columnDefinition = "text")
+    private String motifValidation;
 }
