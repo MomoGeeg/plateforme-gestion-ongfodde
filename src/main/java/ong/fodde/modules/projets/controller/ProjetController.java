@@ -35,8 +35,11 @@ import ong.fodde.modules.projets.service.ProjetService;
 public class ProjetController {
 
     private final ProjetService projetService;
+    private final ong.fodde.modules.projets.service.ProjetPilotageService pilotageService;
 
-    public ProjetController(ProjetService projetService) {
+    public ProjetController(ProjetService projetService,
+                            ong.fodde.modules.projets.service.ProjetPilotageService pilotageService) {
+        this.pilotageService = pilotageService;
         this.projetService = projetService;
     }
 
@@ -64,6 +67,12 @@ public class ProjetController {
     @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_CHARGE_PROGRAMME') or hasAuthority('ROLE_ADMIN')")
     public List<PersonneResponse> personnes() {
         return projetService.personnes();
+    }
+
+    @GetMapping("/{id}/pilotage")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF', 'ROLE_RESPONSABLE_SE')")
+    public ong.fodde.modules.projets.dto.ProjetPilotageDtos.ProjetPilotageResponse pilotage(@PathVariable UUID id) {
+        return pilotageService.pilotage(id);
     }
 
     @GetMapping("/{id}")
