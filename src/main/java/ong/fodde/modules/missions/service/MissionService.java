@@ -229,7 +229,9 @@ public class MissionService {
         m.setBesoinVehicule(req.besoinVehicule());
         m.setBesoinsMateriel(vide(req.besoinsMateriel()) ? null : req.besoinsMateriel().trim());
         definirEquipe(m, req.participantIds(), req.chefMissionId(), null);
-        m.setBudgetEstime(BigDecimal.ZERO);
+        m.getFrais().clear();
+        m.getFrais().addAll(lireFrais(req.frais()));
+        m.setBudgetEstime(total(m));
 
         // Toute mission part au RAF ; plus d'accord du supérieur direct.
         m.setStatut(SOUMISE);
@@ -270,8 +272,18 @@ public class MissionService {
         Mission m = getOrThrow(id);
         exigerChezLeRaf(m);
         definirEquipe(m, req.participantIds(), req.chefMissionId(), m.getId());
+        List<FraisMission> frais = lireFrais(req.frais());
+        m.getFrais().clear();
+        m.getFrais().addAll(frais);
+        m.setBudgetEstime(total(m));
+        m.setSoumettreSe(req.soumettreSe());
+        return toResponse(missionRepository.save(m));
+    }
+
+    /** Lignes de budget saisies : catégorie, quantité positive et prix non négatif. */
+    private List<FraisMission> lireFrais(List<FraisRequest> lignes) {
         List<FraisMission> frais = new ArrayList<>();
-        for (FraisRequest f : Optional.ofNullable(req.frais()).orElse(List.of())) {
+        for (FraisRequest f : Optional.ofNullable(lignes).orElse(List.of())) {
             if (f.categorie() == null) {
                 throw new BusinessException("Choisissez la catégorie de chaque ligne du budget");
             }
@@ -282,11 +294,7 @@ public class MissionService {
             frais.add(new FraisMission(f.categorie(), vide(f.libelle()) ? null : f.libelle().trim(),
                     f.quantite(), f.prixUnitaire()));
         }
-        m.getFrais().clear();
-        m.getFrais().addAll(frais);
-        m.setBudgetEstime(total(m));
-        m.setSoumettreSe(req.soumettreSe());
-        return toResponse(missionRepository.save(m));
+        return frais;
     }
 
     /** 2b. Validation du RAF : vers le SE si nécessaire, sinon vers la logistique ou la comptabilité. */

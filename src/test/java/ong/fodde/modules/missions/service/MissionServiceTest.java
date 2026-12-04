@@ -141,7 +141,7 @@ class MissionServiceTest {
 
     private MissionRequest demande(boolean vehicule, Employe... equipe) {
         return new MissionRequest(projet, "Vélingara", debut, fin, "Formation des relais",
-                java.util.Arrays.stream(equipe).map(Employe::getId).toList(), null, vehicule, null);
+                java.util.Arrays.stream(equipe).map(Employe::getId).toList(), null, vehicule, null, null);
     }
 
     /** Mission sans besoin logistique : elle part directement chez le RAF. */
@@ -189,7 +189,7 @@ class MissionServiceTest {
     @Test
     void lesDatesIncoherentesSontRefusees() {
         User u = compte();
-        MissionRequest r = new MissionRequest(projet, "Kolda", fin, debut, "Objet", List.of(), null, false, null);
+        MissionRequest r = new MissionRequest(projet, "Kolda", fin, debut, "Objet", List.of(), null, false, null, null);
         assertThrows(BusinessException.class, () -> service.creer(r, u));
     }
 

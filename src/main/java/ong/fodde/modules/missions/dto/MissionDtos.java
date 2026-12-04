@@ -28,7 +28,9 @@ public final class MissionDtos {
             List<UUID> participantIds,
             UUID chefMissionId,
             boolean besoinVehicule,
-            String besoinsMateriel) {
+            String besoinsMateriel,
+            /** Coût prévisionnel saisi par le demandeur (facultatif). */
+            List<FraisRequest> frais) {
     }
 
     /** Logistique : véhicule, chauffeur et matériel remis. */
