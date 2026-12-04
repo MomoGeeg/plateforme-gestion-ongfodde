@@ -19,6 +19,7 @@ import ong.fodde.modules.auth.entity.User;
 import ong.fodde.modules.auth.repository.UserRepository;
 import ong.fodde.modules.ged.entity.TelechargementLog;
 import ong.fodde.modules.ged.repository.TelechargementLogRepository;
+import ong.fodde.modules.projets.repository.BailleurRepository;
 import ong.fodde.modules.rh.repository.EmployeRepository;
 import ong.fodde.modules.ged.dto.DocumentRequest;
 import ong.fodde.modules.ged.dto.DocumentResponse;
@@ -130,13 +131,16 @@ public class DocumentService {
     private final TelechargementLogRepository telechargementLogRepository;
     private final EmployeRepository employeRepository;
     private final StockageFichierService stockageFichierService;
+    private final BailleurRepository bailleurRepository;
 
     public DocumentService(DocumentRepository documentRepository,
                            VersionDocumentRepository versionDocumentRepository,
                            UserRepository userRepository,
                            TelechargementLogRepository telechargementLogRepository,
                            EmployeRepository employeRepository,
-                           StockageFichierService stockageFichierService) {
+                           StockageFichierService stockageFichierService,
+                           BailleurRepository bailleurRepository) {
+        this.bailleurRepository = bailleurRepository;
         this.documentRepository = documentRepository;
         this.versionDocumentRepository = versionDocumentRepository;
         this.userRepository = userRepository;
@@ -159,6 +163,9 @@ public class DocumentService {
         document.setTypeDocument(request.typeDocument());
         document.setProjetId(request.projetId());
         document.setConcerneEmployeId(request.concerneEmployeId());
+        document.setCategorie(request.categorie() == null || request.categorie().isBlank() ? null : request.categorie().trim());
+        document.setBailleurId(request.bailleurId());
+        document.setDateExpiration(request.dateExpiration());
         document.setVersionActuelle(0);
         document.setCreatedBy(createdBy);
 
@@ -537,7 +544,14 @@ public class DocumentService {
                 createdByNom,
                 d.getCreatedAt(),
                 derniere == null ? null : derniere.getId(),
-                derniere != null && estStocke(derniere)
+                derniere != null && estStocke(derniere),
+                d.getCategorie(),
+                d.getBailleurId(),
+                d.getBailleurId() == null ? null : bailleurRepository.findById(d.getBailleurId())
+                        .map(b -> b.getNom()).orElse(null),
+                d.getDateExpiration(),
+                derniere == null ? null : derniere.getTaille(),
+                derniere == null ? null : derniere.getTypeFichier()
         );
     }
 

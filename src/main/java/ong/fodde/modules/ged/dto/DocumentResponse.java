@@ -1,5 +1,6 @@
 package ong.fodde.modules.ged.dto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +29,12 @@ public record DocumentResponse(
         /** Version la plus récente (pour l'ouvrir depuis la liste), null si aucune. */
         UUID versionActuelleId,
         /** true si le fichier de la version actuelle est stocké et téléchargeable. */
-        boolean fichierDisponible
+        boolean fichierDisponible,
+        String categorie,
+        UUID bailleurId,
+        String bailleurNom,
+        LocalDate dateExpiration,
+        Long taille,
+        String typeFichier
 ) {
 }
