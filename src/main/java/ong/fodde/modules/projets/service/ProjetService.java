@@ -298,8 +298,8 @@ public class ProjetService {
     }
 
     private void verifierGestionEquipe(Projet projet, User user) {
-        if (!droits.estGestionnaire(projet, user)) {
-            throw new AccessDeniedException("Seuls le RP et le chef de projet gèrent l'équipe");
+        if (!droits.aUnRole(user, "ROLE_RH")) {
+            throw new AccessDeniedException("Seule la RH constitue l'équipe du projet");
         }
         if (Set.of(StatutProjet.CLOTURE, StatutProjet.ARCHIVE).contains(projet.getStatut())) {
             throw new BusinessException("Le projet est clôturé");
