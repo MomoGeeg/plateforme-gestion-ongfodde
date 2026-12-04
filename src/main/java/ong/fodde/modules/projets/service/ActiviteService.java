@@ -229,6 +229,17 @@ public class ActiviteService {
             throw new BusinessException("L'activité doit se dérouler pendant le projet (du "
                     + projet.getDateDebut() + " au " + projet.getDateFin() + ")");
         }
+        if (r.parentId() != null) {
+            Activite parent = activiteRepository.findById(r.parentId())
+                    .filter(p -> !Boolean.TRUE.equals(p.getIsDeleted()) && projet.getId().equals(p.getProjetId()))
+                    .orElseThrow(() -> new BusinessException("Cette activité n'appartient pas au projet"));
+            if (parent.getParentId() != null) {
+                throw new BusinessException("Une sous-activité ne peut pas être rattachée à une autre sous-activité");
+            }
+            if (r.parentId().equals(a.getId())) {
+                throw new BusinessException("Une activité ne peut pas être son propre parent");
+            }
+        }
         if (r.resultatId() != null && resultatRepository.findById(r.resultatId())
                 .filter(res -> res.getProjetId().equals(projet.getId())).isEmpty()) {
             throw new BusinessException("Ce résultat n'appartient pas au projet");
