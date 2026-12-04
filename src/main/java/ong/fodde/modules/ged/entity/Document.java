@@ -1,5 +1,6 @@
 package ong.fodde.modules.ged.entity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
@@ -79,4 +80,16 @@ public class Document extends BaseEntity {
 
     @Column(name = "created_by", columnDefinition = "uuid")
     private UUID createdBy;
+
+    /** Catégorie libre, saisie ou choisie parmi les catégories déjà utilisées. */
+    @Column(name = "categorie", length = 100)
+    private String categorie;
+
+    /** Bailleur concerné (facultatif). */
+    @Column(name = "bailleur_id", columnDefinition = "uuid")
+    private UUID bailleurId;
+
+    /** Date d'expiration (facultative). */
+    @Column(name = "date_expiration")
+    private LocalDate dateExpiration;
 }

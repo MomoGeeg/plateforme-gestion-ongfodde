@@ -1,5 +1,6 @@
 package ong.fodde.modules.ged.dto;
 
+import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,6 +32,11 @@ public record DocumentRequest(
          * Rôles en écriture — si null, les valeurs par défaut du type sont appliquées.
          * ROLE_SE et ROLE_ADMIN sont toujours ajoutés automatiquement.
          */
-        Set<String> rolesEcriture
+        Set<String> rolesEcriture,
+
+        /** Catégorie libre, bailleur et date d'expiration : facultatifs. */
+        String categorie,
+        UUID bailleurId,
+        LocalDate dateExpiration
 ) {
 }
