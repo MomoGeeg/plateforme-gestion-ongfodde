@@ -1,7 +1,7 @@
 package ong.fodde.modules.projets.service;
 
 import java.math.BigDecimal;
-import java.sql.Date;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -43,7 +43,7 @@ public class ProjetPilotageService {
                 "select mois, avancement_reel, avancement_attendu from projet_avancement_mensuel "
                 + "where projet_id = :id order by mois")
                 .setParameter("id", projetId).getResultList()) {
-            avancement.add(new MoisAvancement(((Date) r[0]).toLocalDate(), (BigDecimal) r[1], (BigDecimal) r[2]));
+            avancement.add(new MoisAvancement(jour(r[0]), dec(r[1]), dec(r[2])));
         }
 
         List<IndicateurPilotage> indicateurs = new ArrayList<>();
@@ -55,9 +55,9 @@ public class ProjetPilotageService {
                 + "   and m.statut = 'VERIFIEE' and m.is_deleted = false) as derniere "
                 + "from indicateurs i where i.projet_id = :id and i.is_deleted = false order by i.code")
                 .setParameter("id", projetId).getResultList()) {
-            BigDecimal atteint = r[5] == null ? BigDecimal.ZERO : (BigDecimal) r[5];
+            BigDecimal atteint = r[5] == null ? BigDecimal.ZERO : dec(r[5]);
             indicateurs.add(new IndicateurPilotage(uuid(r[0]), (String) r[1], (String) r[2], (String) r[3],
-                    (BigDecimal) r[4], atteint, r[6] == null ? null : ((Date) r[6]).toLocalDate()));
+                    dec(r[4]), atteint, r[6] == null ? null : jour(r[6])));
         }
 
         Object[] act = (Object[]) em.createNativeQuery(
@@ -89,8 +89,8 @@ public class ProjetPilotageService {
                 + "from lignes_budgetaires l join allocations_projets a on a.id = l.allocation_projet_id "
                 + "where a.projet_id = :id and l.is_deleted = false order by l.code")
                 .setParameter("id", projetId).getResultList()) {
-            budget.add(new LigneBudgetPilotage((String) r[0], (String) r[1], (BigDecimal) r[2],
-                    (BigDecimal) r[3], (BigDecimal) r[4]));
+            budget.add(new LigneBudgetPilotage((String) r[0], (String) r[1], dec(r[2]),
+                    dec(r[3]), dec(r[4])));
         }
 
         long mesuresEnAttente = num(em.createNativeQuery(
@@ -100,6 +100,23 @@ public class ProjetPilotageService {
 
         return new ProjetPilotageResponse(avancement, indicateurs, sousActivites, beneficiaires, localites,
                 budget, mesuresEnAttente);
+    }
+
+    private static LocalDate jour(Object o) {
+        if (o == null) {
+            return null;
+        }
+        if (o instanceof LocalDate d) {
+            return d;
+        }
+        return LocalDate.parse(o.toString().substring(0, 10));
+    }
+
+    private static BigDecimal dec(Object o) {
+        if (o == null) {
+            return null;
+        }
+        return o instanceof BigDecimal b ? b : new BigDecimal(o.toString());
     }
 
     private static UUID uuid(Object o) {
