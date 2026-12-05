@@ -42,6 +42,10 @@ public class LigneBudgetaire {
     @Column(name = "montant_prevu", nullable = false)
     private BigDecimal montantPrevu;
 
+    /** Réaménagements validés par le Directeur exécutif ; écrit seulement par SuiviBudgetaireService. */
+    @Column(name = "montant_reamenage", insertable = false, updatable = false)
+    private BigDecimal montantReamenage = BigDecimal.ZERO;
+
     @Column(name = "montant_engage")
     private BigDecimal montantEngage = BigDecimal.ZERO;
 
