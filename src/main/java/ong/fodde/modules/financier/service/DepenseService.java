@@ -104,7 +104,10 @@ public class DepenseService {
         // Vérifier le solde disponible
         BigDecimal montantPrevu = ligne.getMontantPrevu() != null ? ligne.getMontantPrevu() : BigDecimal.ZERO;
         BigDecimal montantDepense = ligne.getMontantDepense() != null ? ligne.getMontantDepense() : BigDecimal.ZERO;
-        BigDecimal soldeDisponible = montantPrevu.subtract(montantDepense);
+        BigDecimal montantReamenage = ligne.getMontantReamenage() != null ? ligne.getMontantReamenage() : BigDecimal.ZERO;
+        BigDecimal montantEngage = ligne.getMontantEngage() != null ? ligne.getMontantEngage() : BigDecimal.ZERO;
+        // Budget révisé (initial + réaménagements validés) moins l'engagé en cours et le payé.
+        BigDecimal soldeDisponible = montantPrevu.add(montantReamenage).subtract(montantEngage).subtract(montantDepense);
 
         if (request.montant().compareTo(soldeDisponible) > 0) {
             throw new BusinessException(
