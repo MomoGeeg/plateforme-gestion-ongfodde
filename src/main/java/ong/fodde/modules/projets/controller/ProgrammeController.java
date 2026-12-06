@@ -42,6 +42,13 @@ public class ProgrammeController {
         return programmeService.lister();
     }
 
+    /** Code que recevra le prochain programme de l'année (lecture seule dans le formulaire). */
+    @GetMapping("/prochain-code")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF')")
+    public java.util.Map<String, String> prochainCode(@org.springframework.web.bind.annotation.RequestParam int annee) {
+        return java.util.Map.of("code", programmeService.prochainCode(annee));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_CHARGE_PROGRAMME', 'ROLE_SE', 'ROLE_RAF')")
     public ProgrammeResponse lire(@PathVariable UUID id) {

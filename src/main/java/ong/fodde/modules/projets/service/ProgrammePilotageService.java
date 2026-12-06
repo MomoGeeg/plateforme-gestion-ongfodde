@@ -22,7 +22,6 @@ import ong.fodde.modules.projets.dto.ProgrammePilotageDtos.TrancheResponse;
 import ong.fodde.modules.projets.entity.Bailleur;
 import ong.fodde.modules.projets.entity.Programme;
 import ong.fodde.modules.projets.entity.ProgrammeAvancement;
-import ong.fodde.modules.projets.entity.ProgrammeFinancement;
 import ong.fodde.modules.projets.entity.ProgrammeObjectif;
 import ong.fodde.modules.projets.entity.ProgrammeRapportBailleur;
 import ong.fodde.modules.projets.entity.ProgrammeResultat;
@@ -80,11 +79,17 @@ public class ProgrammePilotageService {
                         r.getLibelle(), r.getUnite(), r.getCible(), r.getAtteint(), r.isVerifieSe()))
                 .toList();
 
+        // Financements : conventions des projets du programme, regroupées par bailleur.
+        Map<UUID, BigDecimal> parBailleur = new java.util.LinkedHashMap<>();
+        for (Object[] r : programmes.conventionsDesProjets(programmeId)) {
+            UUID bailleurId = r[1] == null ? null : (r[1] instanceof UUID u ? u : UUID.fromString(r[1].toString()));
+            BigDecimal m = r[3] == null ? BigDecimal.ZERO : new BigDecimal(r[3].toString());
+            parBailleur.merge(bailleurId, m, BigDecimal::add);
+        }
         List<FinancementBailleur> financements = new ArrayList<>();
-        for (ProgrammeFinancement f : programme.getFinancements()) {
-            BigDecimal depense = programmes.depenseValideeDuBailleur(programmeId, f.getBailleurId());
-            financements.add(new FinancementBailleur(f.getBailleurId(), noms.get(f.getBailleurId()),
-                    f.getMontant(), depense));
+        for (Map.Entry<UUID, BigDecimal> e : parBailleur.entrySet()) {
+            BigDecimal depense = programmes.depenseValideeDuBailleur(programmeId, e.getKey());
+            financements.add(new FinancementBailleur(e.getKey(), noms.get(e.getKey()), e.getValue(), depense));
         }
 
         List<TrancheResponse> lignesTranches = tranches.findByProgrammeId(programmeId).stream()

@@ -108,7 +108,7 @@ public class Projet extends BaseEntity {
     )
     private Set<User> equipe = new HashSet<>();
 
-    /** Programme auquel le projet est rattaché (facultatif tant que le projet n'est pas soumis). */
+    /** Programme du projet : obligatoire (colonne NOT NULL), modifiable depuis la fiche. */
     @Column(name = "programme_id", columnDefinition = "uuid")
     private UUID programmeId;
 }
