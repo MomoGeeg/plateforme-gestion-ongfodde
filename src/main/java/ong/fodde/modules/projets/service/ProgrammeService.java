@@ -9,13 +9,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import ong.fodde.modules.projets.dto.ProgrammeDtos.FinancementRequest;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.FinancementResponse;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeRequest;
 import ong.fodde.modules.projets.dto.ProgrammeDtos.ProgrammeResponse;
 import ong.fodde.modules.projets.entity.Programme;
 import ong.fodde.modules.projets.entity.StatutProgramme;
-import ong.fodde.modules.projets.entity.ProgrammeFinancement;
 import ong.fodde.modules.projets.entity.ProgrammeObjectif;
 import ong.fodde.modules.projets.entity.Projet;
 import ong.fodde.modules.projets.repository.BailleurRepository;
@@ -64,11 +62,12 @@ public class ProgrammeService {
         programme.setCode(prochainCode(request.dateDebut().getYear()));
         programme.setStatut(StatutProgramme.BROUILLON);
         appliquer(programme, request);
+        changerStatut(programme, request.statut());
         return toResponse(programmeRepository.save(programme));
     }
 
     /** Le code suit la forme des projets : PRG-AAAA-NNN, premier numéro libre de l'année. */
-    String prochainCode(int annee) {
+    public String prochainCode(int annee) {
         String prefixe = "PRG-" + annee + "-";
         int n = 1;
         while (programmeRepository.existsByCode(prefixe + String.format("%03d", n))) {
@@ -123,7 +122,12 @@ public class ProgrammeService {
             throw new BusinessException("Un programme clôturé ne se modifie plus");
         }
         boolean enCours = programme.getStatut() == StatutProgramme.EN_COURS;
+        boolean changementDeStatut = request.statut() != null && request.statut() != programme.getStatut();
         appliquer(programme, request);
+        if (changementDeStatut) {
+            changerStatut(programme, request.statut());
+            return toResponse(programmeRepository.save(programme));
+        }
         // Une modification d un programme en cours doit être validée à nouveau par le RAF et le Directeur exécutif.
         if (enCours) {
             programme.setStatut(StatutProgramme.EN_VALIDATION);
@@ -143,17 +147,37 @@ public class ProgrammeService {
         return toResponse(programme);
     }
 
-    /** Retire un projet du programme ; le projet reste, il n'est plus rattaché. */
+    /** Un projet appartient toujours à un programme : on change son programme, on ne l'en retire pas. */
     @Transactional
     public ProgrammeResponse detacher(UUID programmeId, UUID projetId) {
-        Programme programme = trouver(programmeId);
-        Projet projet = trouverProjet(projetId);
-        if (!programme.getId().equals(projet.getProgrammeId())) {
-            throw new BusinessException("Ce projet n'appartient pas à ce programme");
+        throw new BusinessException("Un projet appartient toujours à un programme : choisissez son nouveau programme dans sa fiche");
+    }
+
+    /**
+     * Statut choisi dans « Pilotage ». En préparation (brouillon) tant que le programme n'est pas soumis ;
+     * en cours seulement après les validations du RAF et du Directeur exécutif ; suspendu depuis en cours ;
+     * clôturé depuis en cours ou suspendu.
+     */
+    void changerStatut(Programme programme, StatutProgramme demande) {
+        StatutProgramme actuel = programme.getStatut();
+        if (demande == null || demande == actuel) {
+            return;
         }
-        projet.setProgrammeId(null);
-        projetRepository.save(projet);
-        return toResponse(programme);
+        boolean permis = switch (demande) {
+            case BROUILLON -> actuel == StatutProgramme.BROUILLON;
+            case EN_VALIDATION -> false;
+            case EN_COURS -> programme.isValideRaf() && programme.isValideSe()
+                    && (actuel == StatutProgramme.SUSPENDU || actuel == StatutProgramme.EN_VALIDATION);
+            case SUSPENDU -> actuel == StatutProgramme.EN_COURS;
+            case CLOTURE -> actuel == StatutProgramme.EN_COURS || actuel == StatutProgramme.SUSPENDU;
+        };
+        if (!permis) {
+            if (demande == StatutProgramme.EN_COURS) {
+                throw new BusinessException("Le programme passe en cours après la validation du RAF et du Directeur exécutif");
+            }
+            throw new BusinessException("Ce changement de statut n'est pas possible depuis le statut actuel");
+        }
+        programme.setStatut(demande);
     }
 
     private Programme trouver(UUID id) {
@@ -196,21 +220,11 @@ public class ProgrammeService {
             o.setLibelle(objectifs.get(i));
             programme.getObjectifs().add(o);
         }
-        programme.getFinancements().clear();
-        if (request.financements() != null) {
-            for (FinancementRequest f : request.financements()) {
-                if (f.bailleurId() != null && !bailleurRepository.existsById(f.bailleurId())) {
-                    throw new BusinessException("Bailleur introuvable");
-                }
-                ProgrammeFinancement ligne = new ProgrammeFinancement();
-                ligne.setProgramme(programme);
-                ligne.setBailleurId(f.bailleurId());
-                ligne.setNumeroConvention(blanc(f.numeroConvention()));
-                ligne.setMontant(f.montant());
-                ligne.setFormatRapport(blanc(f.formatRapport()));
-                programme.getFinancements().add(ligne);
-            }
-        }
+        // Le programme n'a ni bailleur ni budget : ses anciennes lignes de financement ne sont plus modifiées.
+    }
+
+    private static UUID uuid(Object o) {
+        return o == null ? null : o instanceof UUID u ? u : UUID.fromString(o.toString());
     }
 
     private static String blanc(String valeur) {
@@ -221,9 +235,9 @@ public class ProgrammeService {
         Integer duree = p.getDateDebut() != null && p.getDateFin() != null
                 ? (int) ChronoUnit.MONTHS.between(p.getDateDebut(), p.getDateFin())
                 : null;
-        List<FinancementResponse> financements = p.getFinancements().stream()
-                .map(f -> new FinancementResponse(f.getId(), f.getBailleurId(), f.getNumeroConvention(),
-                        f.getMontant(), f.getFormatRapport()))
+        List<FinancementResponse> financements = programmeRepository.conventionsDesProjets(p.getId()).stream()
+                .map(r -> new FinancementResponse(uuid(r[0]), uuid(r[1]), (String) r[2],
+                        r[3] == null ? BigDecimal.ZERO : new BigDecimal(r[3].toString()), (String) r[4]))
                 .toList();
         BigDecimal montantFinance = financements.stream()
                 .map(FinancementResponse::montant)

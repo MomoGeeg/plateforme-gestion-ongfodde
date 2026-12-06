@@ -84,9 +84,11 @@ public class SuiviBudgetaireService {
                 + "(select min(av.date_octroi) from avances av where av.projet_id = p.id and av.is_deleted = false "
                 + "   and cast(av.statut as text) <> 'SOLDEE' and av.montant > coalesce(av.montant_justifie, 0)), "
                 + "(select m.avancement_reel from projet_avancement_mensuel m where m.projet_id = p.id "
-                + "   order by m.mois desc limit 1) "
-                + "from projets p where p.is_deleted = false and cast(p.statut as text) in (:statuts) "
-                + "order by p.code")
+                + "   order by m.mois desc limit 1), "
+                + "pg.id, pg.code, pg.titre "
+                + "from projets p left join programmes pg on pg.id = p.programme_id "
+                + "where p.is_deleted = false and cast(p.statut as text) in (:statuts) "
+                + "order by pg.code, p.code")
                 .setParameter("ex", ex)
                 .setParameter("statuts", STATUTS_VISIBLES)
                 .getResultList();
@@ -99,7 +101,7 @@ public class SuiviBudgetaireService {
             BigDecimal debloque = num(r[12]) > 0 ? dec(r[13]) : null;
             List<String> bailleurs = r[6] == null ? List.of() : Arrays.asList(((String) r[6]).split("\\|"));
             resultat.add(new BudgetProjetLigne(uuid(r[0]), (String) r[1], (String) r[2], (String) r[3],
-                    bailleurs, jour(r[4]), budget, recu, dec(r[11]), debloque, jour(r[14]), dec(r[15])));
+                    uuid(r[16]), (String) r[17], (String) r[18], bailleurs, jour(r[4]), budget, recu, dec(r[11]), debloque, jour(r[14]), dec(r[15])));
         }
         return resultat;
     }

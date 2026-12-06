@@ -62,15 +62,58 @@ public record ProjetRequest(
     String bailleurIntermediaire,
 
     /** Axe programmatique du PTA (facultatif côté API, demandé dans le formulaire). */
-    String axeProgrammatique
+    String axeProgrammatique,
+
+    /** Programme du projet : obligatoire, modifiable. */
+    UUID programmeId,
+
+    /** Convention de financement du bailleur : numéro, montant, format de rapport. */
+    String numeroConvention,
+    BigDecimal montantConvention,
+    String formatRapport,
+
+    /** Localités bénéficiaires. */
+    List<String> localites,
+
+    /** Lignes du budget du projet (Personnel, Activités terrain, Équipements, Fonctionnement). */
+    List<LigneBudgetSaisie> lignesBudget,
+
+    /** Objectifs du projet, chacun avec ses indicateurs. */
+    List<ObjectifSaisi> objectifs,
+
+    /** Vrai : brouillon (seuls le programme, le nom et les dates sont exigés). */
+    Boolean brouillon
 ) {
+    public record LigneBudgetSaisie(String categorie, BigDecimal montant) {
+    }
+
+    public record IndicateurSaisi(String libelle, String unite, BigDecimal reference, BigDecimal cible) {
+    }
+
+    public record ObjectifSaisi(String libelle, List<IndicateurSaisi> indicateurs) {
+    }
+
+    /** Fiche sans les champs du formulaire « Nouveau projet » (programme, convention, objectifs). */
+    public ProjetRequest(String code, String titre, String description, String objectifGeneral,
+                         String zoneGeographique, LocalDate dateDebut, LocalDate dateFin, Devise devise,
+                         UUID responsableId, UUID chefProjetId, List<UUID> equipeIds, String bailleur,
+                         BigDecimal budgetTotal, List<String> resultats, RepartitionBudget repartition,
+                         String bailleurSigle, String bailleurPays, String bailleurIntermediaire,
+                         String axeProgrammatique) {
+        this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
+                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, repartition,
+                bailleurSigle, bailleurPays, bailleurIntermediaire, axeProgrammatique,
+                null, null, null, null, null, null, null, null);
+    }
+
     /** Fiche sans répartition du budget. */
     public ProjetRequest(String code, String titre, String description, String objectifGeneral,
                          String zoneGeographique, LocalDate dateDebut, LocalDate dateFin, Devise devise,
                          UUID responsableId, UUID chefProjetId, List<UUID> equipeIds, String bailleur,
                          BigDecimal budgetTotal, List<String> resultats) {
         this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
-                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, null, null, null, null, null);
+                responsableId, chefProjetId, equipeIds, bailleur, budgetTotal, resultats, null, null, null, null, null,
+                null, null, null, null, null, null, null, null);
     }
 
 
@@ -79,6 +122,7 @@ public record ProjetRequest(
                          String zoneGeographique, LocalDate dateDebut, LocalDate dateFin, Devise devise,
                          UUID responsableId, UUID chefProjetId, List<UUID> equipeIds) {
         this(code, titre, description, objectifGeneral, zoneGeographique, dateDebut, dateFin, devise,
-                responsableId, chefProjetId, equipeIds, null, null, null, null, null, null, null, null);
+                responsableId, chefProjetId, equipeIds, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null);
     }
 }

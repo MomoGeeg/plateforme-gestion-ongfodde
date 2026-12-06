@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.UUID;
 
 import ong.fodde.modules.projets.entity.StatutProgramme;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -17,14 +15,7 @@ public final class ProgrammeDtos {
     private ProgrammeDtos() {
     }
 
-    /** Une ligne de financement : bailleur (vide pour les fonds propres), convention, montant, format de rapport. */
-    public record FinancementRequest(
-            UUID bailleurId,
-            @Size(max = 100) String numeroConvention,
-            @NotNull @DecimalMin("0") BigDecimal montant,
-            @Size(max = 200) String formatRapport) {
-    }
-
+    /** Convention d'un projet du programme : bailleur, numéro, montant, format de rapport. */
     public record FinancementResponse(
             UUID id,
             UUID bailleurId,
@@ -33,7 +24,7 @@ public final class ProgrammeDtos {
             String formatRapport) {
     }
 
-    /** Fiche programme (maquette RP_ProgrammeFiche). */
+    /** Fiche programme (maquette « Nouveau programme ») : sans bailleur ni budget. */
     public record ProgrammeRequest(
             @NotBlank @Size(max = 300) String titre,
             String description,
@@ -41,13 +32,16 @@ public final class ProgrammeDtos {
             @NotNull List<String> domaines,
             @NotNull List<String> objectifs,
             List<String> zones,
-            @Valid List<FinancementRequest> financements,
             @NotNull UUID coordinateurId,
             @NotNull LocalDate dateDebut,
-            LocalDate dateFin) {
+            @NotNull LocalDate dateFin,
+            StatutProgramme statut) {
     }
 
-    /** Programme avec ses rubriques, son budget (somme des projets), son nombre de projets et sa durée en mois. */
+    /**
+     * Programme avec son nombre de projets, sa durée en mois et son budget (somme des projets).
+     * « financements » : conventions de ses projets ; le programme n'en a pas en propre.
+     */
     public record ProgrammeResponse(
             UUID id,
             String code,

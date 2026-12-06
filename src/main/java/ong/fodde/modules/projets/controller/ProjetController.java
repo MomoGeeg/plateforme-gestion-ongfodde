@@ -36,10 +36,13 @@ public class ProjetController {
 
     private final ProjetService projetService;
     private final ong.fodde.modules.projets.service.ProjetPilotageService pilotageService;
+    private final ong.fodde.modules.projets.service.SaisieProjetService saisieService;
 
     public ProjetController(ProjetService projetService,
-                            ong.fodde.modules.projets.service.ProjetPilotageService pilotageService) {
+                            ong.fodde.modules.projets.service.ProjetPilotageService pilotageService,
+                            ong.fodde.modules.projets.service.SaisieProjetService saisieService) {
         this.pilotageService = pilotageService;
+        this.saisieService = saisieService;
         this.projetService = projetService;
     }
 
@@ -47,7 +50,7 @@ public class ProjetController {
     @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ProjetResponse> creerProjet(@Valid @RequestBody ProjetRequest request,
                                                       @AuthenticationPrincipal User user) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(projetService.creerProjet(request, user));
+        return ResponseEntity.status(HttpStatus.CREATED).body(saisieService.creer(request, user));
     }
 
     @GetMapping
@@ -63,6 +66,13 @@ public class ProjetController {
     }
 
     /** Comptes actifs (nom et rôles) pour le montage : chef de projet, équipe, responsables d'activité. */
+    /** Code que recevra le prochain projet de l'année (affiché en lecture seule dans le formulaire). */
+    @GetMapping("/prochain-code")
+    @org.springframework.security.access.prepost.PreAuthorize("isAuthenticated()")
+    public Map<String, String> prochainCode(@org.springframework.web.bind.annotation.RequestParam int annee) {
+        return Map.of("code", projetService.prochainCode(annee));
+    }
+
     @GetMapping("/personnes")
     @PreAuthorize("hasAuthority('ROLE_RESPONSABLE_PROGRAMMES') or hasAuthority('ROLE_CHARGE_PROGRAMME') or hasAuthority('ROLE_ADMIN')")
     public List<PersonneResponse> personnes() {

@@ -75,10 +75,12 @@ public class ProjetService {
 
     public ProjetResponse creerProjet(ProjetRequest request, User auteur) {
         verifierDates(request.dateDebut(), request.dateFin());
-        if (request.bailleur() == null || request.bailleur().isBlank()) {
+        boolean brouillon = Boolean.TRUE.equals(request.brouillon());
+        boolean avecBailleur = request.bailleur() != null && !request.bailleur().isBlank();
+        if (!brouillon && !avecBailleur) {
             throw new BusinessException("Le bailleur est obligatoire");
         }
-        if (request.budgetTotal() == null || request.budgetTotal().signum() <= 0) {
+        if (!brouillon && (request.budgetTotal() == null || request.budgetTotal().signum() <= 0)) {
             throw new BusinessException("Le budget du projet doit être supérieur à 0");
         }
         String code = request.code() == null || request.code().isBlank()
@@ -91,7 +93,7 @@ public class ProjetService {
         projet.setCode(code);
         remplir(projet, request);
         projet.setResponsableId(request.responsableId() != null ? request.responsableId() : auteur.getId());
-        projet.setBudgetTotal(request.budgetTotal());
+        projet.setBudgetTotal(request.budgetTotal() == null ? java.math.BigDecimal.ZERO : request.budgetTotal());
         appliquerRepartition(projet, request.repartition());
         projet.setStatut(StatutProjet.BROUILLON);
         verifierCompte(projet.getResponsableId());
@@ -99,7 +101,9 @@ public class ProjetService {
             request.equipeIds().forEach(id -> projet.getEquipe().add(compte(id)));
         }
         ajouterChefAEquipe(projet);
-        definirBailleur(projet, request.bailleur(), request.bailleurSigle(), request.bailleurPays());
+        if (avecBailleur) {
+            definirBailleur(projet, request.bailleur(), request.bailleurSigle(), request.bailleurPays());
+        }
 
         Projet saved = projetRepository.save(projet);
         historiqueService.enregistrer(TypeDemande.PROJET, saved.getId(), null, StatutProjet.BROUILLON,
@@ -165,6 +169,9 @@ public class ProjetService {
         projet.setDateDebut(request.dateDebut());
         projet.setDateFin(request.dateFin());
         projet.setDevise(request.devise() != null ? request.devise() : Devise.XOF);
+        if (request.programmeId() != null) {
+            projet.setProgrammeId(request.programmeId());
+        }
         // Le coordonnateur (chargé de projet) est désigné à la création ou après la validation ;
         // il n'est pas exigé pour la soumission. Une fiche envoyée sans coordonnateur garde celui
         // qui est déjà désigné.
@@ -415,7 +422,7 @@ public class ProjetService {
 
     /** PROJ-AAAA-NNN : premier numéro libre de l'année. */
     /** Code suivant pour l'année de début du projet : PROJ-AAAA-NNN. */
-    String prochainCode(int annee) {
+    public String prochainCode(int annee) {
         String prefixe = "PROJ-" + annee + "-";
         int n = 1;
         while (projetRepository.existsByCode(prefixe + String.format("%03d", n))) {
