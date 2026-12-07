@@ -39,14 +39,14 @@ public class ContratController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ContratResponse> creerContrat(@Valid @RequestBody ContratRequest request) {
         ContratResponse response = contratService.creerContrat(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/employe/{employeId}")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<List<ContratResponse>> listerContrats(@PathVariable UUID employeId) {
         return ResponseEntity.ok(contratService.listerContratsEmploye(employeId));
     }
@@ -61,7 +61,7 @@ public class ContratController {
     }
 
     @PatchMapping("/{id}/renouveler")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ContratResponse> renouvelerContrat(
             @PathVariable UUID id,
             @RequestParam LocalDate nouvelleDateFin,
@@ -70,14 +70,14 @@ public class ContratController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ContratResponse> modifierContrat(@PathVariable UUID id,
                                                            @Valid @RequestBody ContratModifRequest request) {
         return ResponseEntity.ok(contratService.modifierContrat(id, request));
     }
 
     @PatchMapping("/{id}/resilier")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ContratResponse> resilierContrat(
             @PathVariable UUID id,
             @RequestParam String motif) {

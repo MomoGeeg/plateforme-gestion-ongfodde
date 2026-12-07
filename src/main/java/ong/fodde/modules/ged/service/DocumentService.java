@@ -68,11 +68,11 @@ public class DocumentService {
             Map.entry(TypeDocument.ACQUISITION,
                     roles(Set.of("ROLE_SE","ROLE_RAF","ROLE_RESPONSABLE_PROGRAMMES"), Set.of("ROLE_SE","ROLE_RAF"))),
             Map.entry(TypeDocument.CONTRAT_EMPLOI,
-                    roles(Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"), Set.of("ROLE_SE","ROLE_RH"))),
+                    roles(Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"), Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"))),
             Map.entry(TypeDocument.BULLETIN_SALAIRE,
-                    roles(Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"), Set.of("ROLE_SE","ROLE_RH"))),
+                    roles(Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"), Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"))),
             Map.entry(TypeDocument.EVALUATION_RH,
-                    roles(Set.of("ROLE_SE","ROLE_RH"), Set.of("ROLE_SE","ROLE_RH"))),
+                    roles(Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"), Set.of("ROLE_SE","ROLE_RH","ROLE_RAF"))),
             Map.entry(TypeDocument.RAPPORT_ACTIVITE,
                     roles(Set.of("ROLE_SE","ROLE_RAF","ROLE_RESPONSABLE_PROGRAMMES","ROLE_RESPONSABLE_SE","ROLE_CHARGE_PROGRAMME"),
                             Set.of("ROLE_SE","ROLE_RESPONSABLE_PROGRAMMES","ROLE_CHARGE_PROGRAMME"))),
@@ -103,7 +103,7 @@ public class DocumentService {
                     roles(Set.of("ROLE_SE","ROLE_RAF","ROLE_RH","ROLE_RESPONSABLE_PROGRAMMES","ROLE_RESPONSABLE_SE","ROLE_CHARGE_PROGRAMME"),
                             Set.of("ROLE_SE"))),
             Map.entry(TypeDocument.PV_REUNION,
-                    roles(Set.of("ROLE_SE","ROLE_RH","ROLE_RESPONSABLE_PROGRAMMES"), Set.of("ROLE_SE")))
+                    roles(Set.of("ROLE_SE","ROLE_RH","ROLE_RAF","ROLE_RESPONSABLE_PROGRAMMES"), Set.of("ROLE_SE")))
     );
 
     @SuppressWarnings("unchecked")

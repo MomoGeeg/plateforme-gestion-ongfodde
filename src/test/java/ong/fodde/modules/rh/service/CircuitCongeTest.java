@@ -119,8 +119,9 @@ class CircuitCongeTest {
 
     @Test
     void chacunRejetteASonEtapeAvecUnMotif() {
+        User comptable = compte("ROLE_COMPTABLE");
         UUID id = service.soumettreDemande(demande(null, 2), agent).id();
-        assertThrows(AccessDeniedException.class, () -> service.rejeter(id, raf, "Période chargée"));
+        assertThrows(AccessDeniedException.class, () -> service.rejeter(id, comptable, "Période chargée"));
         assertThrows(BusinessException.class, () -> service.rejeter(id, rh, " "));
         assertEquals(StatutConge.REJETE, service.rejeter(id, rh, "Période chargée").statut());
 
@@ -132,9 +133,40 @@ class CircuitCongeTest {
 
     @Test
     void seulLEmployeOuLesRHAnnulent() {
+        User comptable = compte("ROLE_COMPTABLE");
         UUID id = service.soumettreDemande(demande(null, 2), agent).id();
-        assertThrows(AccessDeniedException.class, () -> service.annuler(id, raf));
+        assertThrows(AccessDeniedException.class, () -> service.annuler(id, comptable));
         assertEquals(StatutConge.ANNULE, service.annuler(id, agent).statut());
+    }
+
+    // ── La RAF exerce aussi la fonction RH ─────────────────
+
+    @Test
+    void laRafFaitLEtapeRhPuisApprouve() {
+        UUID id = service.soumettreDemande(demande(null, 4), agent).id();
+        assertEquals(StatutConge.VALIDE_RH, service.validerRH(id, raf.getId()).statut());
+        assertEquals(StatutConge.APPROUVE, service.approuverRAF(id, raf.getId()).statut());
+        assertEquals(16, ficheAgent.getSoldeConges());
+    }
+
+    @Test
+    void laRafEnregistreUnCongePourUnEmployeEtLeRejetteOuLAnnule() {
+        DemandeCongeResponse r = service.soumettreDemande(demande(ficheAgent.getId(), 2), raf);
+        assertEquals(StatutConge.VALIDE_RH, r.statut());
+        UUID id = service.soumettreDemande(demande(null, 2), agent).id();
+        assertEquals(StatutConge.REJETE, service.rejeter(id, raf, "Période chargée").statut());
+        UUID id2 = service.soumettreDemande(demande(null, 2), agent).id();
+        assertEquals(StatutConge.ANNULE, service.annuler(id2, raf).statut());
+    }
+
+    @Test
+    void laRafNeValidePasSonPropreConge() {
+        User rafAvecFiche = compte("ROLE_RAF");
+        fiche(rafAvecFiche, 30);
+        UUID id = service.soumettreDemande(demande(null, 2), rafAvecFiche).id();
+        assertThrows(AccessDeniedException.class, () -> service.validerRH(id, rafAvecFiche.getId()));
+        service.validerRH(id, rh.getId());
+        assertThrows(AccessDeniedException.class, () -> service.approuverRAF(id, rafAvecFiche.getId()));
     }
 
     @Test

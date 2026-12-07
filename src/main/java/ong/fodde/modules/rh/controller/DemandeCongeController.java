@@ -65,7 +65,7 @@ public class DemandeCongeController {
 
     /** Les RH valident et transmettent au RAF. */
     @PatchMapping("/{id}/valider-rh")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<DemandeCongeResponse> validerRH(@PathVariable UUID id,
                                                           @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(demandeCongeService.validerRH(id, currentUser.getId()));
