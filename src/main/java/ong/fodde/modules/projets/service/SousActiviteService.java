@@ -19,6 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 import ong.fodde.modules.auth.entity.Role;
 import ong.fodde.modules.auth.entity.User;
 import ong.fodde.modules.auth.repository.UserRepository;
+import ong.fodde.modules.circuits.dto.CircuitDtos.LigneAValider;
+import ong.fodde.modules.circuits.entity.TypeCircuit;
+import ong.fodde.modules.circuits.service.CircuitValidationService;
+import ong.fodde.modules.circuits.service.CircuitValidationService.Avancement;
 import ong.fodde.modules.projets.dto.SousActiviteDtos.ActiviteParente;
 import ong.fodde.modules.projets.dto.SousActiviteDtos.Compteurs;
 import ong.fodde.modules.projets.dto.SousActiviteDtos.EtapeHistorique;
@@ -67,16 +71,19 @@ public class SousActiviteService {
     private final PerimetreRepository perimetreRepository;
     private final PieceActiviteRepository pieceRepository;
     private final SousActiviteLigneRepository ligneRepository;
+    private final CircuitValidationService circuits;
 
     public SousActiviteService(ActiviteRepository activiteRepository, ProjetRepository projetRepository,
                                UserRepository userRepository, PerimetreRepository perimetreRepository,
-                               PieceActiviteRepository pieceRepository, SousActiviteLigneRepository ligneRepository) {
+                               PieceActiviteRepository pieceRepository, SousActiviteLigneRepository ligneRepository,
+                               CircuitValidationService circuits) {
         this.activiteRepository = activiteRepository;
         this.projetRepository = projetRepository;
         this.userRepository = userRepository;
         this.perimetreRepository = perimetreRepository;
         this.pieceRepository = pieceRepository;
         this.ligneRepository = ligneRepository;
+        this.circuits = circuits;
     }
 
     @Transactional(readOnly = true)
@@ -192,48 +199,107 @@ public class SousActiviteService {
                         Comparator.nullsLast(Comparator.naturalOrder()))).toList());
     }
 
-    /** Le RP valide et transmet la sous-activité à la RAF. */
+    /** Le RP valide et transmet la sous-activité à la RAF (étape lue dans le moteur des circuits). */
     public FicheSousActivite validerRp(UUID id, User user) {
         Activite a = sousActivite(id);
         if (a.getStatutValidation() != StatutValidationActivite.SOUMISE) {
             throw new BusinessException("Cette sous-activité n'attend pas la validation du RP");
         }
-        a.setStatutValidation(StatutValidationActivite.VALIDEE_RP);
-        a.setValideRpPar(user.getId());
-        a.setDateValideRp(LocalDateTime.now());
-        a.setMotifValidation(null);
-        activiteRepository.save(a);
-        return fiche(id);
+        return decider(a, user);
     }
 
-    /** La RAF valide la sous-activité. */
+    /** La RAF valide la sous-activité (étape lue dans le moteur des circuits). */
     public FicheSousActivite validerRaf(UUID id, User user) {
         Activite a = sousActivite(id);
         if (a.getStatutValidation() != StatutValidationActivite.VALIDEE_RP) {
             throw new BusinessException("Cette sous-activité n'attend pas la validation de la RAF");
         }
-        a.setStatutValidation(StatutValidationActivite.VALIDEE_RAF);
-        a.setValideeParRaf(user.getId());
-        a.setDateValidationRaf(LocalDateTime.now());
-        activiteRepository.save(a);
-        return fiche(id);
+        return decider(a, user);
     }
 
-    /** Renvoi à l'agent (RP ou RAF) : le motif est obligatoire. */
-    public FicheSousActivite renvoyer(UUID id, String motif) {
+    /** Valide l'étape qui attend l'utilisateur, quelle qu'elle soit (écrans fondés sur le moteur). */
+    public FicheSousActivite valider(UUID id, User user) {
         Activite a = sousActivite(id);
-        if (a.getStatutValidation() != StatutValidationActivite.SOUMISE
-                && a.getStatutValidation() != StatutValidationActivite.VALIDEE_RP) {
+        if (!EN_DECISION.contains(a.getStatutValidation())) {
+            throw new BusinessException("Cette sous-activité n'attend plus de validation");
+        }
+        return decider(a, user);
+    }
+
+    /**
+     * Le moteur vérifie le rôle et refuse la validation de sa propre demande ; le statut de la
+     * sous-activité suit : chez la RAF après l'étape du RP, validée quand le circuit est terminé.
+     */
+    private FicheSousActivite decider(Activite a, User user) {
+        assurerCircuit(a);
+        Avancement avancement = circuits.valider(TypeCircuit.SOUS_ACTIVITE, a.getId(), user, null);
+        LocalDateTime maintenant = LocalDateTime.now();
+        if (a.getStatutValidation() == StatutValidationActivite.SOUMISE) {
+            a.setValideRpPar(user.getId());
+            a.setDateValideRp(maintenant);
+            a.setStatutValidation(StatutValidationActivite.VALIDEE_RP);
+        }
+        if (avancement.terminee()) {
+            a.setStatutValidation(StatutValidationActivite.VALIDEE_RAF);
+            a.setValideeParRaf(user.getId());
+            a.setDateValidationRaf(maintenant);
+        }
+        a.setMotifValidation(null);
+        activiteRepository.save(a);
+        return fiche(a.getId());
+    }
+
+    /** Renvoi à l'agent par le valideur attendu : le motif est obligatoire. */
+    public FicheSousActivite renvoyer(UUID id, String motif, User user) {
+        Activite a = sousActivite(id);
+        if (!EN_DECISION.contains(a.getStatutValidation())) {
             throw new BusinessException("Cette sous-activité ne peut pas être renvoyée à ce stade");
         }
         if (motif == null || motif.isBlank()) {
             throw new BusinessException("Le motif du renvoi est obligatoire");
         }
+        assurerCircuit(a);
+        circuits.renvoyer(TypeCircuit.SOUS_ACTIVITE, a.getId(), user, motif.trim());
         a.setStatutValidation(StatutValidationActivite.RENVOYEE);
         a.setMotifValidation(motif.trim());
         activiteRepository.save(a);
         return fiche(id);
     }
+
+    /** Détail d'une sous-activité pour les listes « À valider ». */
+    @Transactional(readOnly = true)
+    public java.util.Optional<LigneAValider> ligneAValider(UUID id) {
+        return activiteRepository.findById(id).filter(a -> a.getParentId() != null).map(a -> {
+            FicheSousActivite f = fiche(id);
+            String projet = f.projetTitre() == null ? null
+                    : f.imputation() == null ? f.projetTitre() : f.projetTitre() + " · " + f.imputation();
+            LocalDateTime recue = a.getStatutValidation() == StatutValidationActivite.VALIDEE_RP
+                    && a.getDateValideRp() != null ? a.getDateValideRp() : a.getSoumiseLe();
+            return new LigneAValider(f.code(), f.titre(), f.responsableNom(), projet, f.totalDemande(), null, recue);
+        });
+    }
+
+    /**
+     * Sous-activité soumise avant le branchement du moteur et absente de la reprise : son circuit
+     * est ouvert à la première décision (auteur inconnu, aucune étape sautée).
+     */
+    private void assurerCircuit(Activite a) {
+        if (!circuits.etapes(TypeCircuit.SOUS_ACTIVITE, a.getId()).isEmpty()) {
+            return;
+        }
+        if (a.getStatutValidation() != StatutValidationActivite.SOUMISE) {
+            throw new BusinessException("Circuit de validation introuvable pour cette sous-activité");
+        }
+        User auteur = a.getCreatedBy() == null ? null : userRepository.findById(a.getCreatedBy()).orElse(null);
+        if (auteur == null) {
+            auteur = new User();
+            auteur.setRoles(Set.of());
+        }
+        circuits.ouvrir(TypeCircuit.SOUS_ACTIVITE, a.getId(), auteur, "DEMANDE");
+    }
+
+    private static final Set<StatutValidationActivite> EN_DECISION =
+            EnumSet.of(StatutValidationActivite.SOUMISE, StatutValidationActivite.VALIDEE_RP);
 
     private Activite sousActivite(UUID id) {
         return activiteRepository.findById(id)

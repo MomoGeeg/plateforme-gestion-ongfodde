@@ -116,6 +116,10 @@ public class Activite extends BaseEntity {
     @Column(name = "soumise_le")
     private LocalDateTime soumiseLe;
 
+    /** Auteur de la demande (sous-activité) : sert au circuit de validation. */
+    @Column(name = "created_by", columnDefinition = "uuid")
+    private UUID createdBy;
+
     @Column(name = "valide_rp_par", columnDefinition = "uuid")
     private UUID valideRpPar;
 

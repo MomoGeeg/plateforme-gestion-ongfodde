@@ -58,7 +58,8 @@ public class SousActiviteController {
 
     @PatchMapping("/{id}/renvoyer")
     @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_RAF')")
-    public FicheSousActivite renvoyer(@PathVariable UUID id, @RequestBody DecisionRequest requete) {
-        return service.renvoyer(id, requete == null ? null : requete.commentaire());
+    public FicheSousActivite renvoyer(@PathVariable UUID id, @RequestBody DecisionRequest requete,
+                                      @AuthenticationPrincipal User user) {
+        return service.renvoyer(id, requete == null ? null : requete.commentaire(), user);
     }
 }

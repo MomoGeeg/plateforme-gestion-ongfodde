@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ong.fodde.modules.auth.entity.User;
+import ong.fodde.modules.circuits.entity.TypeCircuit;
+import ong.fodde.modules.circuits.service.CircuitValidationService;
 import ong.fodde.modules.auth.repository.UserRepository;
 import ong.fodde.modules.projets.dto.ActiviteRequest;
 import ong.fodde.modules.projets.dto.ActiviteResponse;
@@ -63,6 +65,14 @@ public class ActiviteService {
         this.droits = droits;
     }
 
+    /** Moteur des circuits : branché sur les sous-activités (absent dans les tests unitaires anciens). */
+    private CircuitValidationService circuits;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setCircuits(CircuitValidationService circuits) {
+        this.circuits = circuits;
+    }
+
     public ActiviteResponse creerActivite(ActiviteRequest request, User user) {
         Projet projet = projet(request.projetId());
         boolean parAnimateur = planifieParAnimateur(projet, user)
@@ -79,11 +89,22 @@ public class ActiviteService {
             activite.setCode(codeSousActivite());
             activite.setStatutValidation(StatutValidationActivite.SOUMISE);
             activite.setSoumiseLe(LocalDateTime.now());
+            activite.setCreatedBy(user.getId());
         }
         if (parAnimateur) {
             activite.setResponsableId(user.getId());
         }
-        return toResponse(activiteRepository.save(activite));
+        Activite enregistree = activiteRepository.save(activite);
+        if (request.parentId() != null && circuits != null) {
+            // Circuit lu en base ; si l'étape du RP est sautée (le RP est l'auteur), la demande est chez la RAF.
+            boolean chezLeRp = circuits.ouvrir(TypeCircuit.SOUS_ACTIVITE, enregistree.getId(), user, "DEMANDE").stream()
+                    .anyMatch(e -> "ROLE_RESPONSABLE_PROGRAMMES".equals(e.getRoleValideur()));
+            if (!chezLeRp) {
+                enregistree.setStatutValidation(StatutValidationActivite.VALIDEE_RP);
+                enregistree = activiteRepository.save(enregistree);
+            }
+        }
+        return toResponse(enregistree);
     }
 
     /** Une activité se modifie tant qu'elle n'a pas démarré ; l'animateur ne modifie que les siennes. */
