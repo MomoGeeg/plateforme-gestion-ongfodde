@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.Alerte;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.Avances;
+import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.Compte;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.ContratsEnFin;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.Effectif;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.FondsBailleur;
@@ -63,7 +64,7 @@ public class TableauDeBordRafService {
                     + JOUR_MOIS.format(contrats.jusquAu()), String.join(", ", contrats.noms()), jours));
         }
         List<Alerte> triees = alertes.stream().sorted(Comparator.comparingInt(Alerte::urgence)).limit(MAX_ALERTES).toList();
-        return new TableauDeBordRaf(annee, new Tresorerie(null, null, List.of(), null),
+        return new TableauDeBordRaf(annee, tresorerie(),
                 parMois("select extract(month from d.date_depense), sum(d.montant) from depenses d "
                         + "where d.is_deleted = false and cast(d.statut as text) = 'VALIDEE' "
                         + "and extract(year from d.date_depense) = :annee group by 1", annee),
@@ -72,6 +73,28 @@ public class TableauDeBordRafService {
                         + "and a.parent_id is not null and coalesce(cast(a.statut_validation as text), '') <> 'RENVOYEE' "
                         + "and extract(year from a.date_prevu_debut) = :annee group by 1", annee),
                 contrats, avances(aujourdhui), triees, fonds(), effectif(aujourdhui));
+    }
+
+    // ── Trésorerie ──────────────────────────────────────────────────────────
+
+    /**
+     * Solde d'un compte = son dernier relevé ; disponible = somme des derniers relevés des comptes
+     * actifs (null si aucun relevé) ; dernier rapprochement = date la plus récente parmi les relevés rapprochés.
+     */
+    @SuppressWarnings("unchecked")
+    private Tresorerie tresorerie() {
+        List<Object[]> lignes = em.createNativeQuery(
+                "select c.nom_court, r.solde from comptes_tresorerie c "
+                + "left join lateral (select rt.solde from releves_tresorerie rt where rt.compte_id = c.id "
+                + "order by rt.date_releve desc, rt.created_at desc limit 1) r on true "
+                + "where c.actif = true order by r.solde desc nulls last, c.nom_court").getResultList();
+        List<Compte> comptes = lignes.stream().map(r -> new Compte((String) r[0], dec(r[1]))).toList();
+        BigDecimal disponible = comptes.stream().map(Compte::solde).filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal::add).orElse(null);
+        LocalDate rapprochement = jour(em.createNativeQuery(
+                "select max(rt.date_rapprochement) from releves_tresorerie rt where rt.rapproche = true")
+                .getSingleResult());
+        return new Tresorerie(disponible, comptes.size(), comptes, rapprochement);
     }
 
     // ── Dépenses par mois ───────────────────────────────────────────────────
