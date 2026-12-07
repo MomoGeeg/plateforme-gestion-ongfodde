@@ -53,7 +53,7 @@ public class EmployeController {
 
     /** Modifie la fiche (identité, poste, pôle, supérieur direct). */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<EmployeResponse> modifierEmploye(@PathVariable UUID id,
                                                            @Valid @RequestBody EmployeRequest request) {
         return ResponseEntity.ok(employeService.modifierEmploye(id, request));
@@ -61,7 +61,7 @@ public class EmployeController {
 
     /** Pôle et supérieur proposés d'après les rôles du compte (formulaire RH). */
     @GetMapping("/proposition-rattachement")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<PropositionRattachement> proposerRattachement(@RequestParam UUID userId) {
         return ResponseEntity.ok(organisationService.proposer(userId));
     }
@@ -74,7 +74,7 @@ public class EmployeController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<EmployeResponse> creerEmploye(@Valid @RequestBody EmployeRequest request) {
         EmployeResponse response = employeService.creerEmploye(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -88,7 +88,7 @@ public class EmployeController {
 
     /** Comptes de la plateforme sans fiche employé : les RH créent la fiche, déjà liée au compte. */
     @GetMapping("/comptes-sans-fiche")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<List<CompteSansFicheResponse>> listerComptesSansFiche() {
         return ResponseEntity.ok(employeService.listerComptesSansFiche());
     }
@@ -118,7 +118,7 @@ public class EmployeController {
     }
 
     @PatchMapping("/{id}/statut")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<EmployeResponse> changerStatut(@PathVariable UUID id,
                                                           @RequestParam StatutEmploye statut) {
         return ResponseEntity.ok(employeService.changerStatut(id, statut));

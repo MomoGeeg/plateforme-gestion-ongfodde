@@ -35,14 +35,14 @@ public class EvaluationController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<EvaluationResponse> creerEvaluation(@Valid @RequestBody EvaluationRequest request) {
         EvaluationResponse response = evaluationService.creerEvaluation(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<List<EvaluationResponse>> listerTous() {
         return ResponseEntity.ok(evaluationService.listerTous());
     }
@@ -52,18 +52,18 @@ public class EvaluationController {
     public ResponseEntity<List<EvaluationResponse>> listerEvaluationsEmploye(@PathVariable UUID employeId,
                                                                              @AuthenticationPrincipal User currentUser) {
         accesPersonnel.verifierEmploye(employeId, currentUser,
-                "ROLE_RH", "ROLE_ADMIN", "ROLE_SE", "ROLE_RESPONSABLE_PROGRAMMES");
+                "ROLE_RH", "ROLE_RAF", "ROLE_ADMIN", "ROLE_SE", "ROLE_RESPONSABLE_PROGRAMMES");
         return ResponseEntity.ok(evaluationService.listerEvaluationsEmploye(employeId));
     }
 
     @PatchMapping("/{id}/soumettre")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<EvaluationResponse> soumettreEvaluation(@PathVariable UUID id) {
         return ResponseEntity.ok(evaluationService.soumettreEvaluation(id));
     }
 
     @PatchMapping("/{id}/valider")
-    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<EvaluationResponse> validerEvaluation(@PathVariable UUID id) {
         return ResponseEntity.ok(evaluationService.validerEvaluation(id));
     }

@@ -117,7 +117,7 @@ public class ProjetController {
     // ── Équipe (RH seule) ──
 
     @PostMapping("/{id}/equipe")
-    @PreAuthorize("hasAuthority('ROLE_RH')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RH', 'ROLE_RAF')")
     public ResponseEntity<Void> ajouterMembre(@PathVariable UUID id, @RequestBody Map<String, UUID> body,
                                               @AuthenticationPrincipal User user) {
         projetService.ajouterMembreEquipe(id, body.get("userId"), user);
@@ -125,7 +125,7 @@ public class ProjetController {
     }
 
     @DeleteMapping("/{projetId}/equipe/{userId}")
-    @PreAuthorize("hasAuthority('ROLE_RH')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RH', 'ROLE_RAF')")
     public ResponseEntity<Void> retirerMembre(@PathVariable UUID projetId, @PathVariable UUID userId,
                                               @AuthenticationPrincipal User user) {
         projetService.retirerMembreEquipe(projetId, userId, user);

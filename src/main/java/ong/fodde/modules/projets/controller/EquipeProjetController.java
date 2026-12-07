@@ -38,20 +38,20 @@ public class EquipeProjetController {
     }
 
     @GetMapping("/candidats")
-    @PreAuthorize("hasAuthority('ROLE_RH')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RH', 'ROLE_RAF')")
     public List<CandidatEquipe> candidats(@PathVariable UUID projetId) {
         return service.candidats(projetId);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('ROLE_RH')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RH', 'ROLE_RAF')")
     public ResponseEntity<MembreEquipe> ajouter(@PathVariable UUID projetId,
                                                 @Valid @RequestBody AjoutMembre requete) {
         return ResponseEntity.ok(service.ajouter(projetId, requete));
     }
 
     @DeleteMapping("/{employeId}")
-    @PreAuthorize("hasAuthority('ROLE_RH')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RH', 'ROLE_RAF')")
     public ResponseEntity<Void> retirer(@PathVariable UUID projetId, @PathVariable UUID employeId) {
         service.retirer(projetId, employeId);
         return ResponseEntity.noContent().build();

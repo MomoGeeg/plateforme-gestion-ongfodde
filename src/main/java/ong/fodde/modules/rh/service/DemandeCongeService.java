@@ -94,7 +94,7 @@ public class DemandeCongeService {
 
         Employe employe;
         if (pourUnAutre) {
-            if (!aUnRole(auteur, "ROLE_RH", "ROLE_ADMIN")) {
+            if (!aUnRole(auteur, "ROLE_RH", "ROLE_RAF", "ROLE_ADMIN")) {
                 throw new AccessDeniedException("Seuls les RH enregistrent un congé pour un autre employé");
             }
             employe = employeRepository.findById(request.employeId())
@@ -146,6 +146,7 @@ public class DemandeCongeService {
         if (demande.getStatut() != StatutConge.EN_ATTENTE) {
             throw new BusinessException("Seules les demandes en attente des RH peuvent être validées");
         }
+        refuserSaPropreDemande(demande, rhId);
         demande.setStatut(StatutConge.VALIDE_RH);
         demande.setValideParRh(rhId);
         demande.setDateValidationRh(LocalDateTime.now());
@@ -160,6 +161,7 @@ public class DemandeCongeService {
         if (demande.getStatut() != StatutConge.VALIDE_RH) {
             throw new BusinessException("Le RAF approuve une demande après la validation des RH");
         }
+        refuserSaPropreDemande(demande, validateurId);
 
         demande.setStatut(StatutConge.APPROUVE);
         demande.setValideParRaf(validateurId);
@@ -179,12 +181,22 @@ public class DemandeCongeService {
         return toResponse(demande);
     }
 
+    /** Personne ne valide sa propre demande de congé. */
+    private void refuserSaPropreDemande(DemandeConge demande, UUID userId) {
+        boolean saPropre = employeRepository.findById(demande.getEmployeId())
+                .map(e -> userId.equals(e.getUserId()))
+                .orElse(false);
+        if (saPropre) {
+            throw new AccessDeniedException("Vous ne pouvez pas valider votre propre demande de congé");
+        }
+    }
+
     /** Rejet, motif obligatoire : par les RH tant que la demande est chez eux, par le RAF ensuite. */
     public DemandeCongeResponse rejeter(UUID id, User auteur, String motif) {
         DemandeConge demande = getOrThrow(id);
         StatutConge avant = demande.getStatut();
         boolean autorise = switch (avant) {
-            case EN_ATTENTE -> aUnRole(auteur, "ROLE_RH", "ROLE_ADMIN");
+            case EN_ATTENTE -> aUnRole(auteur, "ROLE_RH", "ROLE_RAF", "ROLE_ADMIN");
             case VALIDE_RH -> aUnRole(auteur, "ROLE_RAF", "ROLE_ADMIN");
             default -> throw new BusinessException("Cette demande n'attend plus de décision");
         };
@@ -213,7 +225,7 @@ public class DemandeCongeService {
         boolean luiMeme = employeRepository.findByUserId(auteur.getId())
                 .map(e -> e.getId().equals(demande.getEmployeId()))
                 .orElse(false);
-        if (!luiMeme && !aUnRole(auteur, "ROLE_RH", "ROLE_ADMIN")) {
+        if (!luiMeme && !aUnRole(auteur, "ROLE_RH", "ROLE_RAF", "ROLE_ADMIN")) {
             throw new AccessDeniedException("Seuls l'employé concerné ou les RH peuvent annuler cette demande");
         }
 
