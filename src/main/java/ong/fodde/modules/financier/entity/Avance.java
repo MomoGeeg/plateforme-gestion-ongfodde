@@ -59,4 +59,8 @@ private LocalDateTime createdAt = LocalDateTime.now();
 
     @Column(name = "created_by", columnDefinition = "uuid")
     private UUID createdBy;
+
+    /** Sous-activité dont le déblocage des fonds a créé l'avance (vide pour une mission). */
+    @Column(name = "sous_activite_id", columnDefinition = "uuid")
+    private UUID sousActiviteId;
 }

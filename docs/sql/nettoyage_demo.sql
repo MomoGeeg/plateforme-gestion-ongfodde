@@ -5,6 +5,12 @@
 
 BEGIN;
 
+-- Avances (2026-12-16_avances_demo.sql) : étapes du moteur des justificatifs, puis les avances
+-- (justificatifs et pièces partent avec leur avance, ON DELETE CASCADE).
+DELETE FROM etape_demande e USING justifications_avance j, avances av
+WHERE e.type_demande = 'JUSTIFICATIF' AND e.demande_id = j.id AND j.avance_id = av.id AND av.motif LIKE '[Démo]%';
+DELETE FROM avances WHERE motif LIKE '[Démo]%';
+
 -- Trésorerie (2026-12-15_tresorerie_demo.sql) : les relevés partent avec leur compte (ON DELETE CASCADE).
 DELETE FROM comptes_tresorerie WHERE nom_court LIKE '[Démo]%';
 

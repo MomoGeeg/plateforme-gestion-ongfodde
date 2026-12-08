@@ -65,8 +65,9 @@ public class AvanceController {
         return ResponseEntity.ok(avanceService.listerAvancesBeneficiaire(beneficiaireId));
     }
 
+    /** Saisie directe (reprise de l'existant) : réservée au comptable et à la RAF ; sinon, justificatif par circuit. */
     @PatchMapping("/{id}/justifier")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('ROLE_COMPTABLE') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<AvanceResponse> justifierAvance(@PathVariable UUID id,
                                                            @RequestParam BigDecimal montantJustifie,
                                                            @RequestParam(required = false) LocalDate dateJustification) {

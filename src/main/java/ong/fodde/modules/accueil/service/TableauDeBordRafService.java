@@ -211,9 +211,10 @@ public class TableauDeBordRafService {
     @SuppressWarnings("unchecked")
     private List<Alerte> avancesAnciennes(LocalDate aujourdhui) {
         List<Object[]> lignes = em.createNativeQuery(
-                "select p.code, av.montant - coalesce(av.montant_justifie, 0), "
+                "select coalesce(sa.code, p.code), av.montant - coalesce(av.montant_justifie, 0), "
                 + "coalesce(trim(u.prenom || ' ' || u.nom), trim(e.prenom || ' ' || e.nom)), av.date_octroi "
                 + "from avances av left join projets p on p.id = av.projet_id "
+                + "left join activites sa on sa.id = av.sous_activite_id "
                 + "left join users u on u.id = av.beneficiaire_id left join employes e on e.id = av.beneficiaire_id "
                 + "where av.is_deleted = false and cast(av.statut as text) <> 'SOLDEE' "
                 + "and av.montant > coalesce(av.montant_justifie, 0) and av.date_octroi < :limite order by av.date_octroi")
