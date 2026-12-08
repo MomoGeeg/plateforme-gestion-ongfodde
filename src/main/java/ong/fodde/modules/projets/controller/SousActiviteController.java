@@ -56,6 +56,13 @@ public class SousActiviteController {
         return service.validerRaf(id, user);
     }
 
+    /** Déblocage des fonds : crée l'avance de la sous-activité validée. */
+    @PatchMapping("/{id}/debloquer-fonds")
+    @PreAuthorize("hasAnyAuthority('ROLE_COMPTABLE', 'ROLE_RAF', 'ROLE_ADMIN')")
+    public java.util.Map<String, UUID> debloquerFonds(@PathVariable UUID id, @AuthenticationPrincipal User user) {
+        return java.util.Map.of("avanceId", service.debloquerFonds(id, user));
+    }
+
     @PatchMapping("/{id}/renvoyer")
     @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_RAF')")
     public FicheSousActivite renvoyer(@PathVariable UUID id, @RequestBody DecisionRequest requete,

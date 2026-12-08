@@ -23,6 +23,7 @@ import ong.fodde.modules.circuits.dto.CircuitDtos.LigneAValider;
 import ong.fodde.modules.circuits.entity.TypeCircuit;
 import ong.fodde.modules.circuits.service.CircuitValidationService;
 import ong.fodde.modules.circuits.service.CircuitValidationService.Avancement;
+import ong.fodde.modules.financier.service.AvanceService;
 import ong.fodde.modules.projets.dto.SousActiviteDtos.ActiviteParente;
 import ong.fodde.modules.projets.dto.SousActiviteDtos.Compteurs;
 import ong.fodde.modules.projets.dto.SousActiviteDtos.EtapeHistorique;
@@ -72,11 +73,12 @@ public class SousActiviteService {
     private final PieceActiviteRepository pieceRepository;
     private final SousActiviteLigneRepository ligneRepository;
     private final CircuitValidationService circuits;
+    private final AvanceService avanceService;
 
     public SousActiviteService(ActiviteRepository activiteRepository, ProjetRepository projetRepository,
                                UserRepository userRepository, PerimetreRepository perimetreRepository,
                                PieceActiviteRepository pieceRepository, SousActiviteLigneRepository ligneRepository,
-                               CircuitValidationService circuits) {
+                               CircuitValidationService circuits, AvanceService avanceService) {
         this.activiteRepository = activiteRepository;
         this.projetRepository = projetRepository;
         this.userRepository = userRepository;
@@ -84,6 +86,28 @@ public class SousActiviteService {
         this.pieceRepository = pieceRepository;
         this.ligneRepository = ligneRepository;
         this.circuits = circuits;
+        this.avanceService = avanceService;
+    }
+
+    /**
+     * Le comptable (ou la RAF) débloque les fonds d'une sous-activité validée : une avance est créée au nom
+     * du responsable, pour le total demandé ; elle sera justifiée par le circuit JUSTIFICATIF.
+     */
+    public UUID debloquerFonds(UUID id, User user) {
+        Activite a = sousActivite(id);
+        if (a.getStatutValidation() != StatutValidationActivite.VALIDEE_RAF) {
+            throw new BusinessException("Seule une sous-activité validée par la RAF peut être décaissée");
+        }
+        BigDecimal total = total(ligneRepository.findByActiviteIdInAndIsDeletedFalseOrderByCreatedAtAsc(List.of(id)));
+        if (total == null || total.signum() <= 0) {
+            throw new BusinessException("Le budget de cette sous-activité est vide");
+        }
+        UUID beneficiaire = a.getResponsableId() != null ? a.getResponsableId() : a.getCreatedBy();
+        if (beneficiaire == null) {
+            throw new BusinessException("Cette sous-activité n'a pas de responsable à qui verser l'avance");
+        }
+        String motif = "Sous-activité " + (a.getCode() == null ? "" : a.getCode() + " ") + a.getTitre();
+        return avanceService.creerPourSousActivite(id, beneficiaire, a.getProjetId(), total, motif.trim(), user.getId()).getId();
     }
 
     @Transactional(readOnly = true)

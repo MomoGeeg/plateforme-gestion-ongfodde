@@ -49,6 +49,35 @@ public class AvanceService {
         return toResponse(saved);
     }
 
+    /** Avance née du déblocage des fonds d'une sous-activité validée (une au plus par sous-activité). */
+    public Avance creerPourSousActivite(UUID sousActiviteId, UUID beneficiaireId, UUID projetId, BigDecimal montant,
+                                        String motif, UUID auteur) {
+        if (avanceRepository.findFirstBySousActiviteId(sousActiviteId).isPresent()) {
+            throw new ong.fodde.shared.exception.BusinessException("Les fonds de cette sous-activité sont déjà débloqués");
+        }
+        Avance avance = new Avance();
+        avance.setBeneficiaireId(beneficiaireId);
+        avance.setProjetId(projetId);
+        avance.setMontant(montant);
+        avance.setMotif(motif);
+        avance.setDateOctroi(LocalDate.now());
+        avance.setStatut(StatutAvance.EN_COURS);
+        avance.setSousActiviteId(sousActiviteId);
+        avance.setCreatedBy(auteur);
+        return avanceRepository.save(avance);
+    }
+
+    /** Impute un justificatif validé : l'avance est soldée quand les justificatifs couvrent son montant. */
+    public void imputerJustification(UUID avanceId, BigDecimal montant, LocalDate date) {
+        Avance avance = avanceRepository.findById(avanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Avance non trouvée avec l'id : " + avanceId));
+        BigDecimal justifie = (avance.getMontantJustifie() == null ? BigDecimal.ZERO : avance.getMontantJustifie()).add(montant);
+        avance.setMontantJustifie(justifie);
+        avance.setDateJustification(date);
+        avance.setStatut(justifie.compareTo(avance.getMontant()) >= 0 ? StatutAvance.SOLDEE : StatutAvance.PARTIELLEMENT_JUSTIFIEE);
+        avanceRepository.save(avance);
+    }
+
     @Transactional(readOnly = true)
     public List<AvanceResponse> listerAvancesProjet(UUID projetId) {
         return toResponses(avanceRepository.findByProjetId(projetId));

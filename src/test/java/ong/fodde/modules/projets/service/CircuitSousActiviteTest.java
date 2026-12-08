@@ -34,9 +34,12 @@ class CircuitSousActiviteTest {
 
     private final MoteurEnMemoire moteur = new MoteurEnMemoire();
     private final ActiviteRepository activites = mock(ActiviteRepository.class);
+    private final SousActiviteLigneRepository lignes = mock(SousActiviteLigneRepository.class);
+    private final ong.fodde.modules.financier.service.AvanceService avanceService =
+            mock(ong.fodde.modules.financier.service.AvanceService.class);
     private final SousActiviteService service = new SousActiviteService(activites, mock(ProjetRepository.class),
             mock(UserRepository.class), mock(PerimetreRepository.class), mock(PieceActiviteRepository.class),
-            mock(SousActiviteLigneRepository.class), moteur.service);
+            lignes, moteur.service, avanceService);
 
     private final User agent = compte("ROLE_SUPERVISEUR");
     private final User rp = compte("ROLE_RESPONSABLE_PROGRAMMES");
@@ -126,5 +129,26 @@ class CircuitSousActiviteTest {
         a.setStatutValidation(StatutValidationActivite.SOUMISE);
         when(activites.findById(a.getId())).thenReturn(Optional.of(a));
         assertEquals(StatutValidationActivite.VALIDEE_RP, service.validerRp(a.getId(), rp).statutValidation());
+    }
+
+    @Test
+    void deblocageDesFondsApresValidationSeulement() {
+        Activite a = soumettre(agent);
+        a.setResponsableId(agent.getId());
+        a.setCode("SA-DEMO-01");
+        assertThrows(BusinessException.class, () -> service.debloquerFonds(a.getId(), raf), "pas encore validée");
+        service.validerRp(a.getId(), rp);
+        service.validerRaf(a.getId(), raf);
+        ong.fodde.modules.projets.entity.SousActiviteLigne l = new ong.fodde.modules.projets.entity.SousActiviteLigne();
+        l.setMontant(new java.math.BigDecimal("450000"));
+        when(lignes.findByActiviteIdInAndIsDeletedFalseOrderByCreatedAtAsc(any())).thenReturn(java.util.List.of(l));
+        ong.fodde.modules.financier.entity.Avance avance = new ong.fodde.modules.financier.entity.Avance();
+        avance.setId(UUID.randomUUID());
+        when(avanceService.creerPourSousActivite(any(), any(), any(), any(), any(), any())).thenReturn(avance);
+        assertEquals(avance.getId(), service.debloquerFonds(a.getId(), raf));
+        org.mockito.Mockito.verify(avanceService).creerPourSousActivite(org.mockito.ArgumentMatchers.eq(a.getId()),
+                org.mockito.ArgumentMatchers.eq(agent.getId()), any(),
+                org.mockito.ArgumentMatchers.argThat(m -> m.compareTo(new java.math.BigDecimal("450000")) == 0),
+                any(), org.mockito.ArgumentMatchers.eq(raf.getId()));
     }
 }
