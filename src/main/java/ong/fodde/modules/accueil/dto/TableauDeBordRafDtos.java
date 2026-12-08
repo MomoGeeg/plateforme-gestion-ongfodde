@@ -25,7 +25,10 @@ public final class TableauDeBordRafDtos {
             Effectif effectif) {
     }
 
-    /** Trésorerie : pas encore de module ; jamais de numéro de compte, seulement son nom. */
+    /**
+     * Trésorerie (comptes_tresorerie, releves_tresorerie) : jamais de numéro de compte, seulement son nom court.
+     * disponible = somme des derniers relevés des comptes actifs ; solde d'un compte = son dernier relevé.
+     */
     public record Tresorerie(BigDecimal disponible, Integer nombreComptes, List<Compte> comptes,
                              LocalDate dernierRapprochement) {
     }
