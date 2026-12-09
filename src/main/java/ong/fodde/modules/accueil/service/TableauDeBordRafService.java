@@ -87,7 +87,7 @@ public class TableauDeBordRafService {
                 "select c.nom_court, r.solde from comptes_tresorerie c "
                 + "left join lateral (select rt.solde from releves_tresorerie rt where rt.compte_id = c.id "
                 + "order by rt.date_releve desc, rt.created_at desc limit 1) r on true "
-                + "where c.actif = true order by r.solde desc nulls last, c.nom_court").getResultList();
+                + "where c.actif = true order by c.ordre_affichage, c.nom_court").getResultList();
         List<Compte> comptes = lignes.stream().map(r -> new Compte((String) r[0], dec(r[1]))).toList();
         BigDecimal disponible = comptes.stream().map(Compte::solde).filter(java.util.Objects::nonNull)
                 .reduce(BigDecimal::add).orElse(null);
