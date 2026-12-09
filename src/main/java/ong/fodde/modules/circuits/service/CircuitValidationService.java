@@ -224,6 +224,30 @@ public class CircuitValidationService {
         return e;
     }
 
+    /**
+     * Reporte dans le moteur une décision prise par un service dont les règles ne passent pas
+     * encore par le moteur (dépenses). Les étapes ouvertes du rôle donné (toutes si role est
+     * null) prennent le statut indiqué ; aucun contrôle de rôle ici, le service l'a déjà fait.
+     */
+    public void reporter(TypeCircuit type, UUID demandeId, UUID decidePar, String role, StatutEtape statut,
+                         String motif) {
+        List<EtapeDemande> modifiees = etapes.findByTypeDemandeAndDemandeId(type, demandeId).stream()
+                .filter(e -> e.getStatut() == StatutEtape.EN_ATTENTE)
+                .filter(e -> role == null || role.equals(e.getRoleValideur()))
+                .toList();
+        LocalDateTime maintenant = LocalDateTime.now();
+        String court = motif == null ? null : motif.length() > 500 ? motif.substring(0, 500) : motif;
+        for (EtapeDemande e : modifiees) {
+            e.setStatut(statut);
+            e.setMotif(court);
+            e.setDecidePar(decidePar);
+            e.setDecideLe(maintenant);
+        }
+        if (!modifiees.isEmpty()) {
+            etapes.saveAll(modifiees);
+        }
+    }
+
     // ── Outils ───────────────────────────────────────────────────────────
 
     /** Étapes ouvertes de plus petit ordre (dans la phase ouverte). */

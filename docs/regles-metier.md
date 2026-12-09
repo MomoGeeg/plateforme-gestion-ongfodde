@@ -18,7 +18,7 @@ Les circuits sont paramétrés dans la table `circuit_validation` (script `docs/
 | C2 | Sous-activité : le RP ou le RAF peut la renvoyer à son auteur avec un motif ; elle repart du début à la nouvelle soumission. | code | à confirmer avec FODDE |
 | C3 | Mission : validée par le RAF (équipe et budget), puis toujours par le DE. | code avec seuil de 5 000 000, à migrer | à confirmer avec FODDE |
 | C4 | Mission : après validation, la logistique affecte véhicule et chauffeur, puis le comptable débloque les fonds (traitements, pas des validations). | code | à confirmer avec FODDE |
-| C5 | Dépense : vérifiée par le RAF, puis toujours validée par le DE. | code avec seuil de 500 000 dans l'écran, à migrer | à confirmer avec FODDE |
+| C5 | Dépense : vérifiée par le RAF, puis toujours validée par le DE. | code avec seuil de 500 000 dans l'écran, à migrer ; le moteur suit chaque changement de statut (soumission, vérification, validation, rejet, annulation) pour « À valider » | à confirmer avec FODDE |
 | C6 | Achat : validé par le RP et par le RAF, dans n'importe quel ordre. | code | à confirmer avec FODDE |
 | C7 | Achat : le comptable établit le bon de commande (traitement). | code | à confirmer avec FODDE |
 | C8 | Achat : le bon de commande est vérifié par le RAF, puis par le DE. | code (RAF et DE dans n'importe quel ordre), à migrer | à confirmer avec FODDE |
