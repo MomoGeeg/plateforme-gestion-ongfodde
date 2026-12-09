@@ -27,7 +27,7 @@ Les circuits sont paramétrés dans la table `circuit_validation` (script `docs/
 | C11 | Congé : le RAF peut en enregistrer un pour un employé. | code | à confirmer avec FODDE |
 | C12 | Programme : validé par le RAF et par le DE, dans n'importe quel ordre. | code | à confirmer avec FODDE |
 | C13 | Appel de fonds : validé par le RAF, puis par le RP. | non : module à construire | à confirmer avec FODDE |
-| C14 | Justificatif : validé par le RAF. | non : module à construire | à confirmer avec FODDE |
+| C14 | Justificatif : ne se valide pas. Le justificatif d'une avance est imputé dès son dépôt avec ses pièces ; dépenses et acquisitions joignent leurs pièces (facultatives sous le seuil S2). Pas de circuit JUSTIFICATIF (désactivé le 09/12/2026). | oui | décidé par FODDE le 09/12/2026 |
 | C15 | Tout rejet et tout renvoi demandent un motif. | code et moteur | à confirmer avec FODDE |
 | C16 | Personne ne valide sa propre demande : son étape est sautée et la demande passe au valideur suivant, ou au DE s'il n'y en a pas. | moteur ; congés : code | à confirmer avec FODDE |
 | C17 | Demandes du DE : s'il ne reste aucune étape, contrôle financier par le RAF (vérification du budget et des pièces). | moteur | à confirmer avec FODDE |
