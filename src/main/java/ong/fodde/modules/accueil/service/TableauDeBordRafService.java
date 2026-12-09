@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
+import ong.fodde.modules.rh.service.EffectifRH;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.Alerte;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.Avances;
 import ong.fodde.modules.accueil.dto.TableauDeBordRafDtos.Compte;
@@ -42,10 +43,12 @@ public class TableauDeBordRafService {
 
     private final EntityManager em;
     private final SuiviBudgetaireService suiviBudgetaire;
+    private final EffectifRH effectifRH;
 
-    public TableauDeBordRafService(EntityManager em, SuiviBudgetaireService suiviBudgetaire) {
+    public TableauDeBordRafService(EntityManager em, SuiviBudgetaireService suiviBudgetaire, EffectifRH effectifRH) {
         this.em = em;
         this.suiviBudgetaire = suiviBudgetaire;
+        this.effectifRH = effectifRH;
     }
 
     public TableauDeBordRaf tableau(Integer anneeDemandee) {
@@ -137,15 +140,8 @@ public class TableauDeBordRafService {
     }
 
     private Effectif effectif(LocalDate aujourdhui) {
-        Number actifs = (Number) em.createNativeQuery(
-                "select count(*) from employes where is_deleted = false and cast(statut as text) = 'ACTIF'")
-                .getSingleResult();
-        Number enConge = (Number) em.createNativeQuery(
-                "select count(distinct dc.employe_id) from demandes_conge dc join employes e on e.id = dc.employe_id "
-                + "where dc.is_deleted = false and e.is_deleted = false and cast(e.statut as text) = 'ACTIF' "
-                + "and cast(dc.statut as text) = 'APPROUVE' and :jour between dc.date_debut and dc.date_fin")
-                .setParameter("jour", aujourdhui).getSingleResult();
-        return new Effectif(actifs.intValue() - enConge.intValue(), enConge.intValue());
+        EffectifRH.Effectif e = effectifRH.effectif(aujourdhui);
+        return new Effectif(e.enPoste(), e.enConge());
     }
 
     @SuppressWarnings("unchecked")

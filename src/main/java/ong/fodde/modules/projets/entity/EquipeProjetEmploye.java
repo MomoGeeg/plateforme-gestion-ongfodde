@@ -1,5 +1,6 @@
 package ong.fodde.modules.projets.entity;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -29,4 +30,15 @@ public class EquipeProjetEmploye extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "fonction", nullable = false, length = 30)
     private FonctionEquipe fonction = FonctionEquipe.MEMBRE;
+
+    /** Poste occupé sur le projet (RP, Chargé de projet, Animateur…). */
+    @Column(name = "poste_sur_projet", nullable = false, length = 60)
+    private String posteSurProjet;
+
+    @Column(name = "date_debut", nullable = false)
+    private LocalDate dateDebut;
+
+    /** Vide : jusqu'à la fin du projet. */
+    @Column(name = "date_fin")
+    private LocalDate dateFin;
 }

@@ -23,13 +23,13 @@ Les circuits sont paramétrés dans la table `circuit_validation` (script `docs/
 | C7 | Achat : le comptable établit le bon de commande (traitement). | code | à confirmer avec FODDE |
 | C8 | Achat : le bon de commande est vérifié par le RAF, puis par le DE. | code (RAF et DE dans n'importe quel ordre), à migrer | à confirmer avec FODDE |
 | C9 | Réaménagement du budget d'un projet : demandé par le RP, validé par le RAF puis par le DE. | code | à confirmer avec FODDE |
-| C10 | Congé : approuvé par le RAF ; le solde annuel est débité à l'approbation. | code : étape RH puis RAF, faites toutes deux par la RAF | à confirmer avec FODDE |
+| C10 | Congé : approuvé par le RAF ; le solde annuel est débité à l'approbation. | moteur (circuit CONGE, une étape RAF) | à confirmer avec FODDE |
 | C11 | Congé : le RAF peut en enregistrer un pour un employé. | code | à confirmer avec FODDE |
 | C12 | Programme : validé par le RAF et par le DE, dans n'importe quel ordre. | code | à confirmer avec FODDE |
 | C13 | Appel de fonds : validé par le RAF, puis par le RP. | non : module à construire | à confirmer avec FODDE |
 | C14 | Justificatif : ne se valide pas. Le justificatif d'une avance est imputé dès son dépôt avec ses pièces ; dépenses et acquisitions joignent leurs pièces (facultatives sous le seuil S2). Pas de circuit JUSTIFICATIF (désactivé le 09/12/2026). | oui | décidé par FODDE le 09/12/2026 |
 | C15 | Tout rejet et tout renvoi demandent un motif. | code et moteur | à confirmer avec FODDE |
-| C16 | Personne ne valide sa propre demande : son étape est sautée et la demande passe au valideur suivant, ou au DE s'il n'y en a pas. | moteur ; congés : code | à confirmer avec FODDE |
+| C16 | Personne ne valide sa propre demande : son étape est sautée et la demande passe au valideur suivant, ou au DE s'il n'y en a pas. | moteur | à confirmer avec FODDE |
 | C17 | Demandes du DE : s'il ne reste aucune étape, contrôle financier par le RAF (vérification du budget et des pièces). | moteur | à confirmer avec FODDE |
 | C18 | Un circuit modifié ne s'applique qu'aux demandes soumises après la modification. | moteur | à confirmer avec FODDE |
 | C19 | Sans circuit actif pour un type de demande, la soumission est refusée. | moteur | à confirmer avec FODDE |
@@ -76,3 +76,21 @@ Les circuits sont paramétrés dans la table `circuit_validation` (script `docs/
 | V14 | Contrats, bulletins de salaire et évaluations (documents) | DE et RAF (lecture et dépôt) | oui | à confirmer avec FODDE |
 | V15 | Conventions bailleurs (documents) | DE, RAF, RP | oui | à confirmer avec FODDE |
 | V16 | Alertes | DE, RAF | oui | à confirmer avec FODDE |
+
+## Ressources humaines (pages RH de la RAF, 09/12/2026)
+
+
+| N° | Règle | Appliqué | Statut |
+|---|---|---|---|
+| RH1 | Congé : la demande passe par le moteur, circuit CONGE, une seule étape validée par la RAF. | moteur | à confirmer avec FODDE |
+| RH2 | Congé de la RAF : validé par le DE (personne ne valide sa propre demande, repli de la ligne TOUS). | moteur | à confirmer avec FODDE |
+| RH3 | Refus d'un congé : motif obligatoire. | moteur | à confirmer avec FODDE |
+| RH4 | Jours de congé comptés en jours ouvrés, hors samedis, dimanches et jours fériés (table `jours_feries` ; fêtes musulmanes à dates estimées). | code | à confirmer avec FODDE |
+| RH5 | Solde annuel : acquis enregistré par employé et par année (30 jours par défaut) ; pris = congés annuels approuvés de l'année ; restant = acquis moins pris. Seuls les congés annuels entament le solde. | code | à confirmer avec FODDE |
+| RH6 | Report des congés non pris d'une année sur l'autre : plafond `plafond_report_conges` (paramètres), vide pour l'instant, règle à définir. | non appliqué | à confirmer avec FODDE |
+| RH7 | Affectation à un projet : tout employé actif, RP compris ; dates de début et de fin comprises dans la période du projet ; fin après début. | code | à confirmer avec FODDE |
+| RH8 | Un employé n'est pas affecté deux fois au même projet sur des périodes qui se chevauchent. | code | à confirmer avec FODDE |
+| RH9 | Une affectation peut dépasser la fin du contrat : enregistrée, signalée en moutarde. | code (affichage à l'écran) | à confirmer avec FODDE |
+| RH10 | Évaluation « en retard » : date prévue dépassée et évaluation non réalisée ; calculé, jamais saisi. | code | à confirmer avec FODDE |
+| RH11 | Dossier incomplet : fiche active sans contrat actif, ou contrat actif avec un salaire à 0. Pièces manquantes non suivies. | code | à confirmer avec FODDE |
+| RH12 | En poste et En congé : une fiche active est « en congé » si un congé approuvé couvre le jour ; sinon « en poste ». Même calcul sur l'accueil RAF, Employés et Congés. | code (calcul partagé `EffectifRH`) | à confirmer avec FODDE |

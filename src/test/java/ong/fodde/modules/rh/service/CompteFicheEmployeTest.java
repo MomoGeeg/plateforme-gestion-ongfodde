@@ -141,7 +141,9 @@ class CompteFicheEmployeTest {
 
     private final DemandeCongeRepository conges = mock(DemandeCongeRepository.class);
     private final DemandeCongeService congeService =
-            new DemandeCongeService(conges, employes, mock(HistoriqueService.class));
+            new DemandeCongeService(conges, employes, mock(HistoriqueService.class),
+                    new ong.fodde.modules.circuits.service.MoteurEnMemoire().service,
+                    mock(CalendrierConges.class), mock(ong.fodde.modules.auth.repository.UserRepository.class));
 
     @Test
     void mesCongesPasseParLaFicheLieeAuCompte() {
