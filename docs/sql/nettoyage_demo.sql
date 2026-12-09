@@ -19,6 +19,23 @@ DELETE FROM etape_demande e USING justifications_avance j, avances av
 WHERE e.type_demande = 'JUSTIFICATIF' AND e.demande_id = j.id AND j.avance_id = av.id AND av.motif LIKE '[Démo]%';
 DELETE FROM avances WHERE motif LIKE '[Démo]%';
 
+-- Ressources humaines (2026-12-20_rh_raf_demo.sql) : avant les employés [Démo] ci-dessous.
+-- Étapes du moteur et congés [Démo], campagne 2026 et ses évaluations, affectations des 6 projets [Démo],
+-- soldes des fiches [Démo], puis les 4 projets ajoutés (leurs conventions partent avec « financements [Démo] »).
+DELETE FROM etape_demande WHERE type_demande = 'CONGE'
+  AND demande_id IN (SELECT id FROM demandes_conge WHERE motif LIKE '[Démo]%');
+DELETE FROM demandes_conge WHERE motif LIKE '[Démo]%';
+DELETE FROM evaluations WHERE campagne_id = 'd0000000-0000-4000-8000-000000000230';
+DELETE FROM campagnes_evaluation WHERE id = 'd0000000-0000-4000-8000-000000000230';
+DELETE FROM equipe_projet_employes WHERE projet_id IN (
+  'd0000000-0000-4000-8000-000000000001','d0000000-0000-4000-8000-000000000002',
+  'd0000000-0000-4000-8000-000000000221','d0000000-0000-4000-8000-000000000222',
+  'd0000000-0000-4000-8000-000000000223','d0000000-0000-4000-8000-000000000224');
+DELETE FROM soldes_conges WHERE employe_id IN (SELECT id FROM employes WHERE nom LIKE '[Démo]%');
+DELETE FROM projets WHERE id IN (
+  'd0000000-0000-4000-8000-000000000221','d0000000-0000-4000-8000-000000000222',
+  'd0000000-0000-4000-8000-000000000223','d0000000-0000-4000-8000-000000000224');
+
 -- Plan de trésorerie (2026-12-19_plan_tresorerie_demo.sql) : les conventions AEXCID et GVA partent
 -- avec « financements [Démo] » ci-dessus. Sous-activités (leurs lignes partent en cascade), contrats
 -- et employés [Démo], prévisions de fonctionnement des 3 mois de démo.

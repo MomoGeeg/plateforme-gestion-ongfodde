@@ -92,7 +92,7 @@ public class EquipeProjetService {
                 "Ce profil ne s'affecte pas à un projet : direction, administration, finances, "
                 + "responsable des programmes, ou fiche sans département");
         }
-        if (equipes.findByProjetIdAndEmployeId(projetId, employe.getId()).isPresent()) {
+        if (!equipes.findByProjetIdAndEmployeId(projetId, employe.getId()).isEmpty()) {
             throw new BusinessException("Cette personne fait déjà partie de l'équipe du projet");
         }
         if (requete.fonction() == FonctionEquipe.CHARGE_PROJET
@@ -104,16 +104,20 @@ public class EquipeProjetService {
         membre.setProjetId(projetId);
         membre.setEmployeId(employe.getId());
         membre.setFonction(requete.fonction());
+        membre.setPosteSurProjet(requete.fonction() == FonctionEquipe.CHARGE_PROJET ? "Chargé de projet" : posteParDefaut(employe));
+        membre.setDateDebut(projet.getDateDebut());
+        membre.setDateFin(projet.getDateFin());
         equipes.save(membre);
         return membre(employe, requete.fonction());
     }
 
     public void retirer(UUID projetId, UUID employeId) {
         projetOuErreur(projetId);
-        EquipeProjetEmploye membre = equipes.findByProjetIdAndEmployeId(projetId, employeId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Cette personne ne fait pas partie de l'équipe du projet"));
-        equipes.delete(membre);
+        List<EquipeProjetEmploye> lignes = equipes.findByProjetIdAndEmployeId(projetId, employeId);
+        if (lignes.isEmpty()) {
+            throw new ResourceNotFoundException("Cette personne ne fait pas partie de l'équipe du projet");
+        }
+        equipes.deleteAll(lignes);
     }
 
     private boolean affectable(Employe e) {
@@ -128,6 +132,17 @@ public class EquipeProjetService {
             return poste.contains(POSTE_CHAUFFEUR);
         }
         return true;
+    }
+
+    /** Poste sur le projet déduit du poste de la fiche (ancien écran, sans choix du poste). */
+    static String posteParDefaut(Employe e) {
+        String poste = e.getPoste() == null ? "" : e.getPoste().toLowerCase(Locale.FRENCH);
+        if (poste.contains("suivi")) return "Chargé de suivi-évaluation";
+        if (poste.contains("superviseur")) return "Superviseur";
+        if (poste.contains("animat")) return "Animateur";
+        if (poste.contains("technic")) return "Technicien";
+        if (poste.contains("responsable des programmes")) return "RP";
+        return e.getPoste() == null ? "Membre" : e.getPoste();
     }
 
     private MembreEquipe membre(Employe e, FonctionEquipe fonction) {

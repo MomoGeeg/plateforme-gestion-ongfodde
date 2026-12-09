@@ -59,19 +59,18 @@ public class DemandeCongeController {
     @PreAuthorize("hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<DemandeCongeResponse> approuverRAF(@PathVariable UUID id,
                                                               @AuthenticationPrincipal User currentUser) {
-        UUID validateurId = currentUser.getId(); // jamais l'identifiant envoyé par le navigateur
-        return ResponseEntity.ok(demandeCongeService.approuverRAF(id, validateurId));
+        return ResponseEntity.ok(demandeCongeService.valider(id, currentUser));
     }
 
-    /** Les RH valident et transmettent au RAF. */
+    /** Ancienne route de l'étape RH : valide désormais l'étape du circuit, comme /approuver. */
     @PatchMapping("/{id}/valider-rh")
     @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<DemandeCongeResponse> validerRH(@PathVariable UUID id,
                                                           @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(demandeCongeService.validerRH(id, currentUser.getId()));
+        return ResponseEntity.ok(demandeCongeService.valider(id, currentUser));
     }
 
-    /** Rejet avec motif : les RH à leur étape, le RAF à la sienne (contrôlé dans le service). */
+    /** Refus avec motif, par la personne qu'attend l'étape du circuit. */
     @PatchMapping("/{id}/rejeter")
     @PreAuthorize("hasAuthority('ROLE_RH') or hasAuthority('ROLE_RAF') or hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<DemandeCongeResponse> rejeter(@PathVariable UUID id,

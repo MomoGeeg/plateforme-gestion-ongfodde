@@ -7,5 +7,6 @@ public enum TypeConge {
     PATERNITE,
     SANS_SOLDE,
     RECUPERATION,
-    MISSION
+    MISSION,
+    EXCEPTIONNEL
 }

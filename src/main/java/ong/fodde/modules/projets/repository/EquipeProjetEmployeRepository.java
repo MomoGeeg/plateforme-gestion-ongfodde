@@ -13,7 +13,7 @@ public interface EquipeProjetEmployeRepository extends JpaRepository<EquipeProje
 
     List<EquipeProjetEmploye> findByProjetId(UUID projetId);
 
-    Optional<EquipeProjetEmploye> findByProjetIdAndEmployeId(UUID projetId, UUID employeId);
+    List<EquipeProjetEmploye> findByProjetIdAndEmployeId(UUID projetId, UUID employeId);
 
     Optional<EquipeProjetEmploye> findByProjetIdAndFonction(UUID projetId, FonctionEquipe fonction);
 }

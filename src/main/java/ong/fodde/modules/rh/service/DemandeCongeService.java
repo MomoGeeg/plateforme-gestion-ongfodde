@@ -1,8 +1,9 @@
 package ong.fodde.modules.rh.service;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -11,6 +12,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ong.fodde.modules.auth.entity.User;
+import ong.fodde.modules.auth.repository.UserRepository;
+import ong.fodde.modules.circuits.dto.CircuitDtos.LigneAValider;
+import ong.fodde.modules.circuits.entity.StatutEtape;
+import ong.fodde.modules.circuits.entity.TypeCircuit;
+import ong.fodde.modules.circuits.service.CircuitValidationService;
+import ong.fodde.modules.circuits.service.CircuitValidationService.Avancement;
 import ong.fodde.modules.historique.dto.EtapeHistorique;
 import ong.fodde.modules.historique.entity.TypeDemande;
 import ong.fodde.modules.historique.service.HistoriqueService;
@@ -26,9 +33,11 @@ import ong.fodde.shared.exception.BusinessException;
 import ong.fodde.shared.exception.ResourceNotFoundException;
 
 /**
- * Demandes de congé. Circuit : l'employé demande (EN_ATTENTE) → les RH valident et transmettent
- * (VALIDE_RH) → le RAF approuve (APPROUVE, le solde annuel est alors débité).
- * Les RH peuvent aussi enregistrer un congé pour un employé : il part directement au RAF.
+ * Demandes de congé, branchées sur le moteur de circuits (circuit CONGE, 09/12/2026) : la demande
+ * (EN_ATTENTE) attend la RAF ; un congé de la RAF part au DE (repli, personne ne valide sa propre
+ * demande). Validée, elle passe APPROUVE ; refusée, REJETE avec motif. Les jours sont des jours ouvrés.
+ * Le demandeur, pour le moteur, est le compte de l'employé concerné, même quand la RAF saisit le congé.
+ * VALIDE_RH n'est plus produit (ancienne étape RH, la RAF fait la RH).
  */
 @Service
 @Transactional
@@ -37,13 +46,22 @@ public class DemandeCongeService {
     private final DemandeCongeRepository demandeCongeRepository;
     private final EmployeRepository employeRepository;
     private final HistoriqueService historiqueService;
+    private final CircuitValidationService circuits;
+    private final CalendrierConges calendrier;
+    private final UserRepository userRepository;
 
     public DemandeCongeService(DemandeCongeRepository demandeCongeRepository,
                                EmployeRepository employeRepository,
-                               HistoriqueService historiqueService) {
+                               HistoriqueService historiqueService,
+                               CircuitValidationService circuits,
+                               CalendrierConges calendrier,
+                               UserRepository userRepository) {
         this.demandeCongeRepository = demandeCongeRepository;
         this.employeRepository = employeRepository;
         this.historiqueService = historiqueService;
+        this.circuits = circuits;
+        this.calendrier = calendrier;
+        this.userRepository = userRepository;
     }
 
     private static boolean aUnRole(User user, String... roles) {
@@ -77,15 +95,10 @@ public class DemandeCongeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Demande de congé non trouvée avec l'id : " + id));
     }
 
-    /** Nombre de jours d'un congé, premier et dernier jour compris (du 3 au 5 = 3 jours). */
-    static int nombreDeJours(java.time.LocalDate debut, java.time.LocalDate fin) {
-        return (int) ChronoUnit.DAYS.between(debut, fin) + 1;
-    }
-
     /**
      * Nouvelle demande. Sans employé indiqué (ou pour soi-même), la personne connectée demande
-     * pour elle : la demande part aux RH. Les RH peuvent enregistrer un congé pour un employé :
-     * il est alors déjà validé par les RH et part au RAF.
+     * pour elle. La RAF (ou les RH, l'admin) peut saisir un congé pour un employé. Dans tous les cas
+     * la demande attend la décision prévue par le circuit CONGE.
      */
     public DemandeCongeResponse soumettreDemande(DemandeCongeRequest request, User auteur) {
         Employe moi = employeRepository.findByUserId(auteur.getId()).orElse(null);
@@ -109,14 +122,9 @@ public class DemandeCongeService {
         if (request.dateFin().isBefore(request.dateDebut())) {
             throw new BusinessException("La date de fin est avant la date de début");
         }
-        int nbJours = nombreDeJours(request.dateDebut(), request.dateFin());
-
-        if (request.typeConge() == TypeConge.ANNUEL) {
-            Integer solde = employe.getSoldeConges() != null ? employe.getSoldeConges() : 0;
-            if (solde < nbJours) {
-                throw new BusinessException("Solde de congés insuffisant (solde : " + solde
-                        + ", demandé : " + nbJours + ")");
-            }
+        int nbJours = calendrier.joursOuvres(request.dateDebut(), request.dateFin());
+        if (nbJours == 0) {
+            throw new BusinessException("La période ne compte aucun jour ouvré");
         }
 
         DemandeConge demande = new DemandeConge();
@@ -127,87 +135,107 @@ public class DemandeCongeService {
         demande.setMotif(request.motif());
         demande.setJustificatifUrl(request.justificatifUrl());
         demande.setNbJours(nbJours);
-        if (pourUnAutre) {
-            demande.setStatut(StatutConge.VALIDE_RH);
-            demande.setValideParRh(auteur.getId());
-            demande.setDateValidationRh(LocalDateTime.now());
-        } else {
-            demande.setStatut(StatutConge.EN_ATTENTE);
-        }
+        demande.setStatut(StatutConge.EN_ATTENTE);
 
         DemandeConge saved = demandeCongeRepository.save(demande);
+        circuits.ouvrir(TypeCircuit.CONGE, saved.getId(), demandeurPourLeCircuit(employe), "DEMANDE");
         historiqueService.enregistrer(TypeDemande.CONGE, saved.getId(), null, saved.getStatut(), auteur.getId(), null);
         return toResponse(saved);
     }
 
-    /** Les RH valident la demande et la transmettent au RAF. */
-    public DemandeCongeResponse validerRH(UUID id, UUID rhId) {
-        DemandeConge demande = getOrThrow(id);
-        if (demande.getStatut() != StatutConge.EN_ATTENTE) {
-            throw new BusinessException("Seules les demandes en attente des RH peuvent être validées");
+    /** Compte de l'employé concerné ; sans compte, un demandeur sans rôle (aucune étape sautée). */
+    private User demandeurPourLeCircuit(Employe employe) {
+        if (employe.getUserId() != null) {
+            Optional<User> compte = userRepository.findById(employe.getUserId());
+            if (compte.isPresent()) {
+                return compte.get();
+            }
         }
-        refuserSaPropreDemande(demande, rhId);
-        demande.setStatut(StatutConge.VALIDE_RH);
-        demande.setValideParRh(rhId);
-        demande.setDateValidationRh(LocalDateTime.now());
-        demandeCongeRepository.save(demande);
-        historiqueService.enregistrer(TypeDemande.CONGE, id, StatutConge.EN_ATTENTE, StatutConge.VALIDE_RH, rhId, null);
-        return toResponse(demande);
+        User anonyme = new User();
+        anonyme.setRoles(Set.of());
+        return anonyme;
     }
 
-    /** Le RAF approuve après les RH ; le solde annuel est débité. */
-    public DemandeCongeResponse approuverRAF(UUID id, UUID validateurId) {
-        DemandeConge demande = getOrThrow(id);
-        if (demande.getStatut() != StatutConge.VALIDE_RH) {
-            throw new BusinessException("Le RAF approuve une demande après la validation des RH");
+    /** Circuit d'une demande soumise avant le branchement du moteur : ouvert à la première décision. */
+    private void assurerCircuit(DemandeConge d) {
+        if (!circuits.etapes(TypeCircuit.CONGE, d.getId()).isEmpty()) {
+            return;
         }
-        refuserSaPropreDemande(demande, validateurId);
+        Employe employe = employeRepository.findById(d.getEmployeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employé non trouvé avec l'id : " + d.getEmployeId()));
+        circuits.ouvrir(TypeCircuit.CONGE, d.getId(), demandeurPourLeCircuit(employe), "DEMANDE");
+    }
 
+    private static boolean enCours(StatutConge s) {
+        return s == StatutConge.EN_ATTENTE || s == StatutConge.VALIDE_RH;
+    }
+
+    /**
+     * Valide l'étape qui attend l'utilisateur (moteur). Circuit terminé : le congé est approuvé
+     * (l'ancien compteur employes.solde_conges est encore débité pour la page « Mes congés »).
+     */
+    public DemandeCongeResponse valider(UUID id, User user) {
+        DemandeConge demande = getOrThrow(id);
+        if (!enCours(demande.getStatut())) {
+            throw new BusinessException("Cette demande n'attend plus de décision");
+        }
+        assurerCircuit(demande);
+        Avancement avancement = circuits.valider(TypeCircuit.CONGE, id, user, null);
+        if (!avancement.terminee()) {
+            return toResponse(demande);
+        }
+        StatutConge avant = demande.getStatut();
         demande.setStatut(StatutConge.APPROUVE);
-        demande.setValideParRaf(validateurId);
+        demande.setValideParRaf(user.getId());
         demande.setDateValidationRaf(LocalDateTime.now());
-
         if (demande.getTypeConge() == TypeConge.ANNUEL && demande.getNbJours() != null) {
-            Employe employe = employeRepository.findById(demande.getEmployeId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Employé non trouvé avec l'id : " + demande.getEmployeId()));
-            Integer soldeActuel = employe.getSoldeConges() != null ? employe.getSoldeConges() : 0;
-            employe.setSoldeConges(soldeActuel - demande.getNbJours());
-            employeRepository.save(employe);
+            employeRepository.findById(demande.getEmployeId()).ifPresent(employe -> {
+                int solde = employe.getSoldeConges() != null ? employe.getSoldeConges() : 0;
+                employe.setSoldeConges(solde - demande.getNbJours());
+                employeRepository.save(employe);
+            });
         }
-
         demandeCongeRepository.save(demande);
-        historiqueService.enregistrer(TypeDemande.CONGE, id, StatutConge.VALIDE_RH, StatutConge.APPROUVE, validateurId, null);
+        historiqueService.enregistrer(TypeDemande.CONGE, id, avant, StatutConge.APPROUVE, user.getId(), null);
         return toResponse(demande);
     }
 
-    /** Personne ne valide sa propre demande de congé. */
-    private void refuserSaPropreDemande(DemandeConge demande, UUID userId) {
-        boolean saPropre = employeRepository.findById(demande.getEmployeId())
-                .map(e -> userId.equals(e.getUserId()))
-                .orElse(false);
-        if (saPropre) {
-            throw new AccessDeniedException("Vous ne pouvez pas valider votre propre demande de congé");
-        }
+    /** Ligne de la page « À valider » (moteur). */
+    @Transactional(readOnly = true)
+    public Optional<LigneAValider> ligneAValider(UUID id) {
+        return demandeCongeRepository.findById(id).map(d -> {
+            Employe e = employeRepository.findById(d.getEmployeId()).orElse(null);
+            String nom = e == null ? null : (e.getPrenom() + " " + e.getNom()).trim();
+            String objet = "Congé " + libelle(d.getTypeConge()) + " du " + d.getDateDebut() + " au " + d.getDateFin();
+            return new LigneAValider(null, objet, nom, null, null, d.getNbJours(), d.getCreatedAt());
+        });
     }
 
-    /** Rejet, motif obligatoire : par les RH tant que la demande est chez eux, par le RAF ensuite. */
+    static String libelle(TypeConge t) {
+        return switch (t) {
+            case ANNUEL -> "annuel";
+            case MALADIE -> "maladie";
+            case MATERNITE -> "maternité";
+            case PATERNITE -> "paternité";
+            case EXCEPTIONNEL -> "exceptionnel";
+            case SANS_SOLDE -> "sans solde";
+            case RECUPERATION -> "récupération";
+            case MISSION -> "mission";
+        };
+    }
+
+    /** Rejet, motif obligatoire, par la personne qu'attend l'étape du circuit. */
     public DemandeCongeResponse rejeter(UUID id, User auteur, String motif) {
         DemandeConge demande = getOrThrow(id);
         StatutConge avant = demande.getStatut();
-        boolean autorise = switch (avant) {
-            case EN_ATTENTE -> aUnRole(auteur, "ROLE_RH", "ROLE_RAF", "ROLE_ADMIN");
-            case VALIDE_RH -> aUnRole(auteur, "ROLE_RAF", "ROLE_ADMIN");
-            default -> throw new BusinessException("Cette demande n'attend plus de décision");
-        };
-        if (!autorise) {
-            throw new AccessDeniedException(avant == StatutConge.EN_ATTENTE
-                    ? "La demande est chez les RH" : "La demande est chez le RAF");
+        if (!enCours(avant)) {
+            throw new BusinessException("Cette demande n'attend plus de décision");
         }
         if (motif == null || motif.isBlank()) {
-            throw new BusinessException("Indiquez le motif du rejet");
+            throw new BusinessException("Indiquez le motif du refus");
         }
-
+        assurerCircuit(demande);
+        circuits.rejeter(TypeCircuit.CONGE, id, auteur, motif.trim());
         demande.setStatut(StatutConge.REJETE);
         demande.setMotifRejet(motif.trim());
         demandeCongeRepository.save(demande);
@@ -231,6 +259,7 @@ public class DemandeCongeService {
 
         demande.setStatut(StatutConge.ANNULE);
         demandeCongeRepository.save(demande);
+        circuits.reporter(TypeCircuit.CONGE, id, auteur.getId(), null, StatutEtape.ANNULEE, "Demande annulée");
         historiqueService.enregistrer(TypeDemande.CONGE, id, avant, StatutConge.ANNULE, auteur.getId(), null);
         return toResponse(demande);
     }
