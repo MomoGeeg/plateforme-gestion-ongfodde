@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import ong.fodde.shared.entity.BaseEntity;
 
-/** Justificatif d'une avance : montant, date, pièces ; validé par le circuit JUSTIFICATIF du moteur. */
+/** Justificatif d'une avance : montant, date, pièces ; imputé sur l'avance dès son dépôt (pas de validation). */
 @Entity
 @Table(name = "justifications_avance")
 @Getter

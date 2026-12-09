@@ -91,7 +91,7 @@ public class SousActiviteService {
 
     /**
      * Le comptable (ou la RAF) débloque les fonds d'une sous-activité validée : une avance est créée au nom
-     * du responsable, pour le total demandé ; elle sera justifiée par le circuit JUSTIFICATIF.
+     * du responsable, pour le total demandé ; elle sera justifiée par dépôt de justificatifs, imputés aussitôt.
      */
     public UUID debloquerFonds(UUID id, User user) {
         Activite a = sousActivite(id);
