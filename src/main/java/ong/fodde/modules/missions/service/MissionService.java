@@ -474,7 +474,7 @@ public class MissionService {
     }
 
     private static String libelle(Vehicule v) {
-        return v.getImmatriculation() + (v.getMarqueModele() != null ? " — " + v.getMarqueModele() : "");
+        return v.getImmatriculation() + (v.getMarqueModele() != null ? " - " + v.getMarqueModele() : "");
     }
 
     private PersonneDisponible personne(Employe e) {

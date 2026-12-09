@@ -62,7 +62,7 @@ public class RapportService {
                 r.getProjetCode(),
                 r.getBailleur(),
                 r.getFormat(),
-                "—",   // taille fichier non calculée (génération réelle hors scope)
+                "-",   // taille fichier non calculée (génération réelle hors scope)
                 r.getArchive(),
                 r.getGenerePar(),
                 r.getDateGeneration()
