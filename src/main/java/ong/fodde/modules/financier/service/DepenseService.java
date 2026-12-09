@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ong.fodde.modules.auth.entity.User;
 import ong.fodde.modules.auth.repository.UserRepository;
+import ong.fodde.modules.circuits.entity.StatutEtape;
+import ong.fodde.modules.circuits.entity.TypeCircuit;
+import ong.fodde.modules.circuits.service.CircuitValidationService;
 import ong.fodde.modules.historique.dto.EtapeHistorique;
 import ong.fodde.modules.historique.entity.TypeDemande;
 import ong.fodde.modules.historique.service.HistoriqueService;
@@ -79,6 +82,39 @@ public class DepenseService {
         this.historiqueService = historiqueService;
         this.accesPersonnel = accesPersonnel;
         this.seuilPieceJustificative = seuilPieceJustificative;
+    }
+
+    /** Moteur des circuits : suit les dépenses pour « À valider » (absent dans les tests unitaires anciens). */
+    private CircuitValidationService circuits;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setCircuits(CircuitValidationService circuits) {
+        this.circuits = circuits;
+    }
+
+    /**
+     * Tient le circuit DEPENSE du moteur à jour après un changement de statut : ouverture à la
+     * soumission, étape du RAF validée à la vérification, fermeture à la validation, au rejet
+     * et à l'annulation.
+     */
+    private void suivreCircuit(Depense depense, StatutDepense statut, UUID userId, String motif) {
+        if (circuits == null) {
+            return;
+        }
+        UUID id = depense.getId();
+        switch (statut) {
+            case SOUMISE -> {
+                User auteur = userRepository.findById(depense.getSaisiParId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Auteur de la dépense introuvable"));
+                circuits.ouvrir(TypeCircuit.DEPENSE, id, auteur, "DEMANDE");
+            }
+            case VERIFIEE, EN_APPROBATION_SE ->
+                circuits.reporter(TypeCircuit.DEPENSE, id, userId, "ROLE_RAF", StatutEtape.VALIDEE, null);
+            case VALIDEE -> circuits.reporter(TypeCircuit.DEPENSE, id, userId, null, StatutEtape.VALIDEE, null);
+            case REJETEE -> circuits.reporter(TypeCircuit.DEPENSE, id, userId, null, StatutEtape.REJETEE, motif);
+            case ANNULEE -> circuits.reporter(TypeCircuit.DEPENSE, id, userId, null, StatutEtape.ANNULEE, motif);
+            default -> { }
+        }
     }
 
     public DepenseResponse soumettreDepense(DepenseRequest request, UUID userId) {
@@ -197,6 +233,7 @@ public class DepenseService {
 
         Depense saved = depenseRepository.save(depense);
         historiqueService.enregistrer(TypeDemande.DEPENSE, id, statutActuel, nouveauStatut, userId, motif);
+        suivreCircuit(saved, nouveauStatut, userId, motif);
 
         // Mise à jour du montant dépensé sur la ligne budgétaire lors de la validation
         if (nouveauStatut == StatutDepense.VALIDEE) {
@@ -262,6 +299,7 @@ public class DepenseService {
         depense.setMotifRejet(motif);
         Depense saved = depenseRepository.save(depense);
         historiqueService.enregistrer(TypeDemande.DEPENSE, id, statutAvant, StatutDepense.ANNULEE, userId, motif);
+        suivreCircuit(saved, StatutDepense.ANNULEE, userId, motif);
         return toResponse(saved);
     }
 
