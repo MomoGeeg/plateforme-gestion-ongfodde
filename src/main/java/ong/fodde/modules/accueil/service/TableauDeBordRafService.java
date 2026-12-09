@@ -240,7 +240,7 @@ public class TableauDeBordRafService {
     /** « 60,0 M ». */
     static String millions(BigDecimal montant) {
         if (montant == null) {
-            return "—";
+            return "-";
         }
         DecimalFormat f = new DecimalFormat("#,##0.0", DecimalFormatSymbols.getInstance(Locale.FRANCE));
         return f.format(montant.divide(BigDecimal.valueOf(1_000_000), 1, RoundingMode.HALF_UP)).replace('\u202f', ' ').replace('\u00a0', ' ') + " M";
@@ -249,7 +249,7 @@ public class TableauDeBordRafService {
     /** « 450 000 F ». */
     static String francs(BigDecimal montant) {
         if (montant == null) {
-            return "—";
+            return "-";
         }
         DecimalFormat f = new DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.FRANCE));
         return f.format(montant.setScale(0, RoundingMode.HALF_UP)).replace('\u202f', ' ').replace('\u00a0', ' ') + " F";
