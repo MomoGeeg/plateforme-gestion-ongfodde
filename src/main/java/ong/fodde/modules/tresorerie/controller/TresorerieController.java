@@ -12,19 +12,23 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import ong.fodde.modules.tresorerie.dto.TresorerieDtos.Mouvement;
+import ong.fodde.modules.tresorerie.dto.TresorerieDtos.PlanTresorerie;
 import ong.fodde.modules.tresorerie.dto.TresorerieDtos.Tresorerie;
+import ong.fodde.modules.tresorerie.service.PlanTresorerieService;
 import ong.fodde.modules.tresorerie.service.TresorerieService;
 
-/** Page Trésorerie de l'espace RAF. */
+/** Pages Trésorerie et Plan de trésorerie de l'espace RAF. */
 @RestController
 @RequestMapping("/api/tresorerie")
 @PreAuthorize("hasAnyAuthority('ROLE_RAF', 'ROLE_ADMIN')")
 public class TresorerieController {
 
     private final TresorerieService service;
+    private final PlanTresorerieService plan;
 
-    public TresorerieController(TresorerieService service) {
+    public TresorerieController(TresorerieService service, PlanTresorerieService plan) {
         this.service = service;
+        this.plan = plan;
     }
 
     @GetMapping
@@ -35,7 +39,15 @@ public class TresorerieController {
     @GetMapping("/mouvements")
     public List<Mouvement> mouvements(@RequestParam UUID compteId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate du,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate au) {
-        return service.mouvements(compteId, du, au);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate au,
+            @RequestParam(required = false) String sens,
+            @RequestParam(required = false) String rapprochement) {
+        return service.mouvements(compteId, du, au, sens, rapprochement);
+    }
+
+    /** vue : MOIS (par défaut) ou SEMAINE. */
+    @GetMapping("/plan")
+    public PlanTresorerie plan(@RequestParam(defaultValue = PlanTresorerieService.MOIS) String vue) {
+        return plan.plan(LocalDate.now(), vue);
     }
 }

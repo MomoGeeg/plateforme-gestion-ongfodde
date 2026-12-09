@@ -19,4 +19,14 @@ DELETE FROM etape_demande e USING justifications_avance j, avances av
 WHERE e.type_demande = 'JUSTIFICATIF' AND e.demande_id = j.id AND j.avance_id = av.id AND av.motif LIKE '[Démo]%';
 DELETE FROM avances WHERE motif LIKE '[Démo]%';
 
+-- Plan de trésorerie (2026-12-19_plan_tresorerie_demo.sql) : les conventions AEXCID et GVA partent
+-- avec « financements [Démo] » ci-dessus. Sous-activités (leurs lignes partent en cascade), contrats
+-- et employés [Démo], prévisions de fonctionnement des 3 mois de démo.
+DELETE FROM activites WHERE id IN (
+  'd0000000-0000-4000-8000-0000000000c9','d0000000-0000-4000-8000-0000000000ca','d0000000-0000-4000-8000-0000000000cb',
+  'd0000000-0000-4000-8000-0000000000cc','d0000000-0000-4000-8000-0000000000cd');
+DELETE FROM contrats WHERE employe_id IN (SELECT id FROM employes WHERE nom LIKE '[Démo]%');
+DELETE FROM employes WHERE nom LIKE '[Démo]%';
+DELETE FROM previsions_fonctionnement WHERE mois IN (DATE '2026-12-01', DATE '2027-01-01', DATE '2027-02-01');
+
 COMMIT;
