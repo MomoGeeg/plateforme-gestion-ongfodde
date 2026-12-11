@@ -67,7 +67,8 @@ class PresencesReglesTest {
     void suiviSelonLesSeuils() {
         assertEquals(Suivi.A_SUIVRE, PresenceCalcul.suivi(4, 0, 10, S));
         assertEquals(Suivi.A_SUIVRE, PresenceCalcul.suivi(0, 2, 10, S));
-        assertEquals(Suivi.ABSENT_TOUT_LE_MOIS, PresenceCalcul.suivi(0, 0, 0, S));
+        assertEquals(Suivi.ABSENT_TOUT_LE_MOIS, PresenceCalcul.suivi(0, 1, 0, S));
+        assertEquals(Suivi.NORMAL, PresenceCalcul.suivi(0, 0, 0, S));
         assertEquals(Suivi.NORMAL, PresenceCalcul.suivi(3, 1, 10, S));
     }
 

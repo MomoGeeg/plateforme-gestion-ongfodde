@@ -137,7 +137,8 @@ public class PresenceCalcul {
         if (enRetard >= s.retards() || absent >= s.absences()) {
             return Suivi.A_SUIVRE;
         }
-        return presents == 0 ? Suivi.ABSENT_TOUT_LE_MOIS : Suivi.NORMAL;
+        // Un mois entièrement justifié (congé, mission) est « Normal », pas « Absent tout le mois ».
+        return presents == 0 && absent > 0 ? Suivi.ABSENT_TOUT_LE_MOIS : Suivi.NORMAL;
     }
 
     static String motifConge(String type) {
