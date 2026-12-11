@@ -37,6 +37,9 @@ public record EmployeRequest(
         Pole pole,
 
         /** Supérieur direct (N+1) : identifiant d'une autre fiche employé. */
-        UUID superieurId
+        UUID superieurId,
+
+        /** Lieu de travail (Siège, Antenne 1…), facultatif. */
+        String site
 ) {
 }

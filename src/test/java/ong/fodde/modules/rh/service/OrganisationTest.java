@@ -75,7 +75,7 @@ class OrganisationTest {
 
     private EmployeRequest demande(Pole pole, UUID superieurId) {
         return new EmployeRequest(null, "EMP-1", "Ba", "Awa", null, null, "Sénégalaise", null, null,
-                "Chargée de programme", "Programmes", LocalDate.of(2026, 1, 1), pole, superieurId);
+                "Chargée de programme", "Programmes", LocalDate.of(2026, 1, 1), pole, superieurId, null);
     }
 
     // ── Contrôles du supérieur ─────────────────────────────

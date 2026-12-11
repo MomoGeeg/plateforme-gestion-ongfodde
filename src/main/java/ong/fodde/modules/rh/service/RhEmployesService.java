@@ -106,7 +106,7 @@ public class RhEmployesService {
         return new EmployesTableau(aujourdhui, kpi, lignes);
     }
 
-    static int rangService(String service) {
+    public static int rangService(String service) {
         if (service == null) {
             return ORDRE_SERVICES.size();
         }

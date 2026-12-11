@@ -50,6 +50,10 @@ public class DemandeCongeService {
     private final CalendrierConges calendrier;
     private final UserRepository userRepository;
 
+    /** Clôture des présences : facultatif pour les tests qui construisent le service à la main. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private VerrouPresences verrouPresences;
+
     public DemandeCongeService(DemandeCongeRepository demandeCongeRepository,
                                EmployeRepository employeRepository,
                                HistoriqueService historiqueService,
@@ -122,6 +126,9 @@ public class DemandeCongeService {
         if (request.dateFin().isBefore(request.dateDebut())) {
             throw new BusinessException("La date de fin est avant la date de début");
         }
+        if (verrouPresences != null) {
+            verrouPresences.verifierOuvert(request.dateDebut(), request.dateFin(), "enregistrement d'un congé");
+        }
         int nbJours = calendrier.joursOuvres(request.dateDebut(), request.dateFin());
         if (nbJours == 0) {
             throw new BusinessException("La période ne compte aucun jour ouvré");
@@ -178,6 +185,9 @@ public class DemandeCongeService {
         DemandeConge demande = getOrThrow(id);
         if (!enCours(demande.getStatut())) {
             throw new BusinessException("Cette demande n'attend plus de décision");
+        }
+        if (verrouPresences != null) {
+            verrouPresences.verifierOuvert(demande.getDateDebut(), demande.getDateFin(), "validation d'un congé");
         }
         assurerCircuit(demande);
         Avancement avancement = circuits.valider(TypeCircuit.CONGE, id, user, null);

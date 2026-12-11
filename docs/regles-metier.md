@@ -94,3 +94,17 @@ Les circuits sont paramétrés dans la table `circuit_validation` (script `docs/
 | RH10 | Évaluation « en retard » : date prévue dépassée et évaluation non réalisée ; calculé, jamais saisi. | code | à confirmer avec FODDE |
 | RH11 | Dossier incomplet : fiche active sans contrat actif, ou contrat actif avec un salaire à 0. Pièces manquantes non suivies. | code | à confirmer avec FODDE |
 | RH12 | En poste et En congé : une fiche active est « en congé » si un congé approuvé couvre le jour ; sinon « en poste ». Même calcul sur l'accueil RAF, Employés et Congés. | code (calcul partagé `EffectifRH`) | à confirmer avec FODDE |
+
+## Présences (pages Présences de la RAF, 11/12/2026)
+
+| N° | Règle | Appliqué | Statut |
+|---|---|---|---|
+| PR1 | Statut du jour calculé, jamais saisi, dans cet ordre : Justifié (congé approuvé ou ordre de mission validé couvrant la date) ; Absent (aucun pointage) ; En retard (arrivée après heure d'entrée + tolérance) ; À l'heure sinon. Week-ends, jours fériés, jours à venir et jours avant l'embauche ne comptent pas. | code (`PresenceCalcul`) | à confirmer avec FODDE |
+| PR2 | Horaires : entrée 08:00, tolérance 15 min, départ 17:15 (paramètres `presence_*`). L'écart d'un retard se compte depuis l'heure d'entrée (08:31 = +31 min). | code | à confirmer avec FODDE |
+| PR3 | Ordre de mission validé : statut VALIDEE, PRETE (ou VALIDEE_RAF, ancien circuit). La mission couvre son équipe ; sans équipe, le demandeur. Motif affiché « Mission · OM-AAAA-NNN ». | code | à confirmer avec FODDE |
+| PR4 | Retard « justifié » : seulement si une permission validée couvre l'heure. Aucune permission horaire n'existe encore : tout retard est « Justifié : Non » pour l'instant. | code (provisoire) | **à confirmer** |
+| PR5 | Ponctualité = jours à l'heure / jours présents ; « - » sans aucun jour de présence. Moyenne FODDE : même calcul sur toutes les fiches actives du mois. | code | à confirmer avec FODDE |
+| PR6 | Employé « À suivre » : au moins 4 retards ou au moins 2 absences non justifiées dans le mois (paramètres `presence_seuil_retards`, `presence_seuil_absences`) ; « Absent tout le mois » sans aucun jour de présence ; sinon « Normal ». | code | à confirmer avec FODDE |
+| PR7 | Pointages : une ligne par employé et par jour ; un réimport met la ligne à jour ; aucune suppression ; chaque modification est gardée dans `pointages_historique`. Source : IMPORT, CORRECTION_RAF, POINTEUSE (branchement futur). Relevés → première arrivée, dernier départ (`ReleveHoraireService`). | code et base | à confirmer avec FODDE |
+| PR8 | Clôture du mois : RAF seulement, mois terminé seulement. Ensuite, aucun pointage, congé ni ordre de mission touchant ce mois ne peut être créé, validé ou modifié (erreur explicite de l'API). | code (`VerrouPresences`) | à confirmer avec FODDE |
+| PR9 | Import : modèle Excel (matricule, date, heure d'arrivée, heure de départ). Lignes refusées : matricule inconnu, date invalide ou à venir, jour non ouvré, mois clôturé, heure invalide, départ avant l'arrivée, doublon dans le fichier. | code | à confirmer avec FODDE |
