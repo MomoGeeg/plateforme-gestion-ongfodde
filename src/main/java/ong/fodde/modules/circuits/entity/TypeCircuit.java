@@ -11,6 +11,8 @@ public enum TypeCircuit {
     JUSTIFICATIF,
     DEPENSE,
     PROGRAMME,
+    /** Justificatif d'absence ou de retard (Présences). */
+    PRESENCE,
     /** Lignes de repli, valables pour tous les types. */
     TOUS
 }

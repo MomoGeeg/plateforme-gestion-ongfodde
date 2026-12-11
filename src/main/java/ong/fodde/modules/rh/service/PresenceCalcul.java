@@ -24,6 +24,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import ong.fodde.modules.rh.dto.PresenceDtos.EmployePresence;
 import ong.fodde.modules.rh.dto.PresenceDtos.Horaires;
+import ong.fodde.modules.rh.dto.PresenceDtos.JustificatifJour;
 import ong.fodde.modules.rh.dto.PresenceDtos.Seuils;
 import ong.fodde.modules.rh.dto.PresenceDtos.StatutPresence;
 import ong.fodde.modules.rh.dto.PresenceDtos.Suivi;
@@ -53,15 +54,39 @@ public class PresenceCalcul {
     public record Parametres(Horaires horaires, Seuils seuils) {
     }
 
-    /** Fiche active avec sa date d'embauche. */
-    public record Fiche(EmployePresence employe, LocalDate embauche) {
+    /** Fiche active (avec un compte), sa date d'embauche et son compte. */
+    public record Fiche(EmployePresence employe, LocalDate embauche, UUID userId) {
     }
 
-    /** Journée calculée d'un employé (jour ouvré seulement). */
+    /** Journée calculée d'un employé (jour ouvré seulement), avec son justificatif éventuel. */
     public record Journee(LocalDate date, StatutPresence statut, LocalTime arrivee, LocalTime depart,
-                          Integer ecartMin, String motif) {
+                          Integer ecartMin, String motif, JustificatifJour justificatif) {
         boolean present() {
             return statut == StatutPresence.A_L_HEURE || statut == StatutPresence.EN_RETARD;
+        }
+
+        /** Retard couvert par un justificatif validé : ne compte plus pour le seuil « à suivre ». */
+        public boolean retardJustifie() {
+            return statut == StatutPresence.EN_RETARD && justificatif != null && "VALIDE".equals(justificatif.statut());
+        }
+
+        /** Oui : jour justifié (congé, mission, justificatif validé) ou retard justifié. */
+        public boolean justifie() {
+            return statut == StatutPresence.JUSTIFIE || retardJustifie();
+        }
+
+        /**
+         * Applique un justificatif : validé sur une absence, le jour devient Justifié avec le texte comme
+         * motif ; sinon il est seulement rattaché au jour.
+         */
+        Journee avec(JustificatifJour j) {
+            if (j == null) {
+                return this;
+            }
+            if (statut == StatutPresence.ABSENT && "VALIDE".equals(j.statut())) {
+                return new Journee(date, StatutPresence.JUSTIFIE, arrivee, depart, null, j.texte(), j);
+            }
+            return new Journee(date, statut, arrivee, depart, ecartMin, motif, j);
         }
     }
 
@@ -88,18 +113,18 @@ public class PresenceCalcul {
         if (justification != null) {
             return new Journee(date, StatutPresence.JUSTIFIE,
                     pointage == null ? null : pointage.arrivee(), pointage == null ? null : pointage.depart(),
-                    null, justification.motif());
+                    null, justification.motif(), null);
         }
         if (pointage == null || pointage.arrivee() == null) {
             return new Journee(date, StatutPresence.ABSENT, null, pointage == null ? null : pointage.depart(),
-                    null, pointage == null ? "Aucun pointage" : "Arrivée non pointée");
+                    null, pointage == null ? "Aucun pointage" : "Arrivée non pointée", null);
         }
         LocalTime limite = h.entree().plusMinutes(h.toleranceMin());
         if (pointage.arrivee().isAfter(limite)) {
             int ecart = (int) Duration.between(h.entree(), pointage.arrivee()).toMinutes();
-            return new Journee(date, StatutPresence.EN_RETARD, pointage.arrivee(), pointage.depart(), ecart, null);
+            return new Journee(date, StatutPresence.EN_RETARD, pointage.arrivee(), pointage.depart(), ecart, null, null);
         }
-        return new Journee(date, StatutPresence.A_L_HEURE, pointage.arrivee(), pointage.depart(), null, null);
+        return new Journee(date, StatutPresence.A_L_HEURE, pointage.arrivee(), pointage.depart(), null, null, null);
     }
 
     /** Jours à l'heure / jours présents, en %, arrondi ; null sans aucun jour de présence. */
@@ -147,12 +172,16 @@ public class PresenceCalcul {
                 new Seuils(entier(p.get("presence_seuil_retards"), 4), entier(p.get("presence_seuil_absences"), 2)));
     }
 
-    /** Fiches actives, dans l'ordre des services puis des noms (comme les autres pages RH). */
+    /**
+     * Fiches actives reliées à un compte (les employés sans compte ne sont pas suivis pour l'instant),
+     * dans l'ordre des services puis des noms (comme les autres pages RH).
+     */
     @Transactional(readOnly = true)
     public List<Fiche> fiches(UUID seulement) {
         jakarta.persistence.Query q = em.createNativeQuery(
                 "select e.id, e.matricule, e.nom, e.prenom, e.poste, coalesce(e.departement, e.service), e.site, "
-                + "e.date_embauche from employes e where e.is_deleted = false and cast(e.statut as text) = 'ACTIF'"
+                + "e.date_embauche, e.user_id from employes e join users u on u.id = e.user_id and u.is_deleted = false "
+                + "where e.is_deleted = false and cast(e.statut as text) = 'ACTIF'"
                 + (seulement == null ? "" : " and e.id = :id"));
         if (seulement != null) {
             q.setParameter("id", seulement);
@@ -162,7 +191,7 @@ public class PresenceCalcul {
         List<Fiche> fiches = new ArrayList<>();
         for (Object[] l : lignes) {
             fiches.add(new Fiche(new EmployePresence(uuid(l[0]), texte(l[1]), texte(l[2]), texte(l[3]),
-                    texte(l[4]), texte(l[5]), texte(l[6])), jour(l[7])));
+                    texte(l[4]), texte(l[5]), texte(l[6])), jour(l[7]), uuid(l[8])));
         }
         fiches.sort(Comparator.comparingInt((Fiche f) -> RhEmployesService.rangService(f.employe().service()))
                 .thenComparing(f -> nonVide(f.employe().nom()), String.CASE_INSENSITIVE_ORDER)
@@ -189,6 +218,7 @@ public class PresenceCalcul {
         List<Fiche> fiches = fiches(seulement);
         Map<UUID, List<Justification>> justifications = justifications(du, au);
         Map<UUID, Map<LocalDate, Pointage>> pointages = pointages(du, au);
+        Map<String, JustificatifJour> justificatifs = justificatifs(du, au);
 
         Map<UUID, Map<LocalDate, Journee>> journees = new HashMap<>();
         for (Fiche f : fiches) {
@@ -201,7 +231,7 @@ public class PresenceCalcul {
                     continue;
                 }
                 Justification justif = js.stream().filter(x -> x.couvre(j)).findFirst().orElse(null);
-                parJour.put(j, journee(j, justif, ps.get(j), parametres.horaires()));
+                parJour.put(j, journee(j, justif, ps.get(j), parametres.horaires()).avec(justificatifs.get(id + "|" + j)));
             }
             journees.put(id, parJour);
         }
@@ -256,6 +286,25 @@ public class PresenceCalcul {
             String ref = texte(l[1]);
             m.computeIfAbsent(uuid(l[0]), k -> new ArrayList<>())
                     .add(new Justification(jour(l[2]), jour(l[3]), ref == null ? "Mission" : "Mission · " + ref));
+        }
+        return m;
+    }
+
+    /**
+     * Justificatif à montrer pour chaque employé et jour (clé « employeId|date ») : celui en attente ou
+     * validé s'il existe, sinon le dernier refusé.
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, JustificatifJour> justificatifs(LocalDate du, LocalDate au) {
+        List<Object[]> lignes = em.createNativeQuery(
+                "select employe_id, date, id, statut, texte, motif_refus, document_chemin is not null "
+                + "from justificatifs_presence where date between :du and :au "
+                + "order by (statut = 'REFUSE'), created_at desc")
+                .setParameter("du", du).setParameter("au", au).getResultList();
+        Map<String, JustificatifJour> m = new HashMap<>();
+        for (Object[] l : lignes) {
+            m.putIfAbsent(uuid(l[0]) + "|" + jour(l[1]), new JustificatifJour(uuid(l[2]), texte(l[3]), texte(l[4]),
+                    texte(l[5]), Boolean.TRUE.equals(l[6])));
         }
         return m;
     }

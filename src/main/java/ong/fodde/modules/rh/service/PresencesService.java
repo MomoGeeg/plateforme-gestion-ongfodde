@@ -41,7 +41,9 @@ import ong.fodde.modules.rh.dto.PresenceDtos.LigneValide;
 import ong.fodde.modules.rh.dto.PresenceDtos.ListeJour;
 import ong.fodde.modules.rh.dto.PresenceDtos.RecapMois;
 import ong.fodde.modules.rh.dto.PresenceDtos.ResultatImport;
+import ong.fodde.modules.rh.dto.PresenceDtos.Seuils;
 import ong.fodde.modules.rh.dto.PresenceDtos.StatutPresence;
+import ong.fodde.modules.rh.dto.PresenceDtos.Suivi;
 import ong.fodde.modules.rh.service.PresenceCalcul.Fiche;
 import ong.fodde.modules.rh.service.PresenceCalcul.Journee;
 import ong.fodde.modules.rh.service.PresenceCalcul.Periode;
@@ -95,9 +97,14 @@ public class PresencesService {
     // ── Récapitulatif du mois ────────────────────────────────────────────
 
     /** Compteurs d'un employé sur la période. */
-    record Compteurs(int aLHeure, int enRetard, int absent, int justifie, int minutesRetard) {
+    record Compteurs(int aLHeure, int enRetard, int absent, int justifie, int minutesRetard, int retardsJustifies) {
         int presents() {
             return aLHeure + enRetard;
+        }
+
+        /** Suivi : un retard justifié reste dans la ponctualité mais ne compte plus pour le seuil. */
+        Suivi suivi(Seuils s) {
+            return PresenceCalcul.suivi(enRetard - retardsJustifies, absent, presents(), s);
         }
 
         Integer retardMoyen() {
@@ -111,7 +118,11 @@ public class PresencesService {
         int a = 0;
         int j = 0;
         int minutes = 0;
+        int rj = 0;
         for (Journee x : journees) {
+            if (x.retardJustifie()) {
+                rj++;
+            }
             switch (x.statut()) {
                 case A_L_HEURE -> h++;
                 case EN_RETARD -> {
@@ -122,7 +133,7 @@ public class PresencesService {
                 case JUSTIFIE -> j++;
             }
         }
-        return new Compteurs(h, r, a, j, minutes);
+        return new Compteurs(h, r, a, j, minutes, rj);
     }
 
     /** Ponctualité de toute l'ONG sur la période : jours à l'heure / jours présents. */
@@ -145,7 +156,7 @@ public class PresencesService {
             Compteurs c = compter(p.de(f.employe().id()).values());
             lignes.add(new LigneMois(f.employe(), c.aLHeure(), c.enRetard(), c.absent(), c.justifie(),
                     PresenceCalcul.ponctualite(c.aLHeure(), c.enRetard()), c.retardMoyen(),
-                    PresenceCalcul.suivi(c.enRetard(), c.absent(), c.presents(), p.parametres().seuils())));
+                    c.suivi(p.parametres().seuils())));
         }
         Cloture cloture = cloture(mois);
         boolean cloturable = cloture == null && mois.isBefore(YearMonth.from(aujourdhui));
@@ -156,6 +167,20 @@ public class PresencesService {
     // ── Fiche de l'employé ───────────────────────────────────────────────
 
     public FichePresence fiche(UUID employeId, YearMonth mois, LocalDate aujourdhui) {
+        return fiche(employeId, mois, aujourdhui, false);
+    }
+
+    /** Fiche de la personne connectée (Ma présence) : elle peut y déposer ses justificatifs. */
+    public FichePresence maFiche(User user, YearMonth mois, LocalDate aujourdhui) {
+        UUID employeId = calcul.fiches(null).stream()
+                .filter(f -> user.getId().equals(f.userId()))
+                .map(f -> f.employe().id())
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Aucune fiche employé active n'est reliée à votre compte."));
+        return fiche(employeId, mois, aujourdhui, true);
+    }
+
+    private FichePresence fiche(UUID employeId, YearMonth mois, LocalDate aujourdhui, boolean pourLuiMeme) {
         verifierPasAVenir(mois, aujourdhui);
         LocalDate du = mois.atDay(1);
         LocalDate au = mois.atEndOfMonth();
@@ -164,6 +189,7 @@ public class PresencesService {
                 .orElseThrow(() -> new ResourceNotFoundException("Employé actif introuvable : " + employeId));
         Map<LocalDate, Journee> journees = tous.de(employeId);
         Compteurs c = compter(journees.values());
+        boolean clos = verrou.estClos(mois);
 
         List<JourCalendrier> calendrier = new ArrayList<>();
         for (LocalDate j = du; !j.isAfter(au); j = j.plusDays(1)) {
@@ -173,16 +199,19 @@ public class PresencesService {
         }
         List<Evenement> evenements = journees.values().stream()
                 .filter(x -> x.statut() != StatutPresence.A_L_HEURE)
-                // Retard « justifié » : uniquement par une permission horaire validée, qui n'existe pas
-                // encore (règle à confirmer) ; un retard est donc « Non » pour l'instant.
                 .map(x -> new Evenement(x.date(), x.arrivee(), x.ecartMin(), x.statut(), x.motif(),
-                        x.statut() == StatutPresence.JUSTIFIE))
+                        x.justifie(), x.justificatif(), pourLuiMeme && !clos && peutDeposer(x)))
                 .toList();
         return new FichePresence(f.employe(), mois.toString(), calcul.joursOuvres(du, au), c.aLHeure(),
                 c.enRetard(), c.retardMoyen(), c.absent(), c.justifie(),
                 PresenceCalcul.ponctualite(c.aLHeure(), c.enRetard()), moyenne(tous),
-                PresenceCalcul.suivi(c.enRetard(), c.absent(), c.presents(), tous.parametres().seuils()),
-                tous.parametres().seuils(), calendrier, evenements);
+                c.suivi(tous.parametres().seuils()), tous.parametres().seuils(), calendrier, evenements);
+    }
+
+    /** Absence ou retard sans justificatif en attente ni validé. */
+    static boolean peutDeposer(Journee x) {
+        boolean concerne = x.statut() == StatutPresence.ABSENT || x.statut() == StatutPresence.EN_RETARD;
+        return concerne && (x.justificatif() == null || "REFUSE".equals(x.justificatif().statut()));
     }
 
     private static void verifierPasAVenir(YearMonth mois, LocalDate aujourdhui) {
@@ -286,7 +315,7 @@ public class PresencesService {
             if (matricule.isEmpty()) {
                 erreur = "Matricule manquant";
             } else if (f == null) {
-                erreur = "Matricule inconnu";
+                erreur = "Matricule inconnu ou employé sans compte";
             } else if (date == null) {
                 erreur = "Date invalide";
             } else if (erreur != null) {
