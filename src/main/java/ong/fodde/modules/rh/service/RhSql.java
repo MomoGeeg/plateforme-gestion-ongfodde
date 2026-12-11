@@ -8,35 +8,35 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 /** Conversions des colonnes lues par requêtes natives (pages RH de la RAF). */
-final class RhSql {
+public final class RhSql {
 
     private RhSql() {
     }
 
-    static UUID uuid(Object o) {
+    public static UUID uuid(Object o) {
         return o == null ? null : o instanceof UUID u ? u : UUID.fromString(o.toString());
     }
 
-    static BigDecimal dec(Object o) {
+    public static BigDecimal dec(Object o) {
         return o == null ? null : o instanceof BigDecimal b ? b : new BigDecimal(o.toString());
     }
 
-    static int entier(Object o) {
+    public static int entier(Object o) {
         return o == null ? 0 : ((Number) o).intValue();
     }
 
-    static String texte(Object o) {
+    public static String texte(Object o) {
         return o == null ? null : o.toString();
     }
 
-    static LocalDate jour(Object o) {
+    public static LocalDate jour(Object o) {
         if (o == null) {
             return null;
         }
         return o instanceof LocalDate d ? d : ((Date) o).toLocalDate();
     }
 
-    static LocalDateTime instant(Object o) {
+    public static LocalDateTime instant(Object o) {
         if (o == null) {
             return null;
         }

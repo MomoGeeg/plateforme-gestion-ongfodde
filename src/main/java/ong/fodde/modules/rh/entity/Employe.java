@@ -64,6 +64,10 @@ public class Employe extends BaseEntity {
     @Column(name = "pole", length = 20)
     private Pole pole;
 
+    /** Lieu de travail (Siège, Antenne 1…), facultatif. */
+    @Column(name = "site", length = 60)
+    private String site;
+
     /** Supérieur direct (N+1) : une autre fiche employé. */
     @Column(name = "superieur_id", columnDefinition = "uuid")
     private UUID superieurId;

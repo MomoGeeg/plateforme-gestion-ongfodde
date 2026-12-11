@@ -32,6 +32,7 @@ public record EmployeResponse(
         LocalDate dateFinContrat,
         Integer soldeConges,
         UUID contratId,
-        LocalDate dateDebutContrat
+        LocalDate dateDebutContrat,
+        String site
 ) {
 }

@@ -94,6 +94,17 @@ public class MissionService {
     private final AccesPersonnel accesPersonnel;
     private final BigDecimal seuilSe;
 
+    /** Clôture des présences : facultatif pour les tests qui construisent le service à la main. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ong.fodde.modules.rh.service.VerrouPresences verrouPresences;
+
+    /** Une mission qui touche un mois de présences clôturé ne change plus. */
+    private void verifierPresencesOuvertes(LocalDate debut, LocalDate fin, String operation) {
+        if (verrouPresences != null) {
+            verrouPresences.verifierOuvert(debut, fin, operation);
+        }
+    }
+
     public MissionService(MissionRepository missionRepository,
                           UserRepository userRepository,
                           ProjetRepository projetRepository,
@@ -215,6 +226,7 @@ public class MissionService {
     /** 1. Le demandeur saisit l'ordre de mission. */
     public MissionResponse creer(MissionRequest req, User demandeur) {
         verifierDates(req.dateDebut(), req.dateFin());
+        verifierPresencesOuvertes(req.dateDebut(), req.dateFin(), "enregistrement d'une mission");
         if (!projetRepository.existsById(req.projetId())) {
             throw new ResourceNotFoundException("Projet introuvable : " + req.projetId());
         }
@@ -245,6 +257,7 @@ public class MissionService {
     /** 4. Après les validations, la logistique affecte véhicule et chauffeur, libres sur la période. */
     public MissionResponse organiser(UUID id, OrganisationRequest req, User user) {
         Mission m = getOrThrow(id);
+        verifierPresencesOuvertes(m.getDateDebut(), m.getDateFin(), "organisation d'une mission");
         exigerStatut(m, APPROUVEE_N1);
         if (m.isBesoinVehicule() && (req.vehiculeId() == null || req.chauffeurId() == null)) {
             throw new BusinessException("Choisissez le véhicule et le chauffeur");
@@ -270,6 +283,7 @@ public class MissionService {
     /** 2a. Le RAF arrête l'équipe et le budget (modifiable tant qu'il n'a pas validé). */
     public MissionResponse preparer(UUID id, PreparationRequest req, User user) {
         Mission m = getOrThrow(id);
+        verifierPresencesOuvertes(m.getDateDebut(), m.getDateFin(), "préparation d'une mission");
         exigerChezLeRaf(m);
         definirEquipe(m, req.participantIds(), req.chefMissionId(), m.getId());
         List<FraisMission> frais = lireFrais(req.frais());
@@ -300,6 +314,7 @@ public class MissionService {
     /** 2b. Validation du RAF : vers le SE si nécessaire, sinon vers la logistique ou la comptabilité. */
     public MissionResponse validerRaf(UUID id, User user) {
         Mission m = getOrThrow(id);
+        verifierPresencesOuvertes(m.getDateDebut(), m.getDateFin(), "validation d'une mission");
         exigerChezLeRaf(m);
         if (m.getParticipantIds().isEmpty()) {
             throw new BusinessException("Ajoutez au moins une personne à l'équipe avant de valider");
@@ -310,6 +325,7 @@ public class MissionService {
     /** 3. Validation du Secrétaire exécutif. */
     public MissionResponse validerSe(UUID id, User user) {
         Mission m = getOrThrow(id);
+        verifierPresencesOuvertes(m.getDateDebut(), m.getDateFin(), "validation d'une mission");
         exigerStatut(m, EN_VALIDATION_SE);
         return changer(m, apresValidation(m), user, null);
     }
@@ -317,6 +333,7 @@ public class MissionService {
     /** 5. La comptabilité débloque les fonds : une avance à justifier au retour. */
     public MissionResponse debloquerFonds(UUID id, User user) {
         Mission m = getOrThrow(id);
+        verifierPresencesOuvertes(m.getDateDebut(), m.getDateFin(), "validation d'une mission");
         exigerStatut(m, VALIDEE);
         UUID beneficiaire = Optional.ofNullable(m.getChefMissionId())
                 .flatMap(employeRepository::findById)
@@ -352,6 +369,7 @@ public class MissionService {
     /** Annulation par le demandeur ou le RAF, tant que les fonds ne sont pas débloqués. */
     public MissionResponse annuler(UUID id, String motif, User user) {
         Mission m = getOrThrow(id);
+        verifierPresencesOuvertes(m.getDateDebut(), m.getDateFin(), "annulation d'une mission");
         if (Set.of(PRETE, REJETEE, ANNULEE, VALIDEE_RAF).contains(m.getStatut())) {
             throw new BusinessException("Cette mission ne peut plus être annulée");
         }

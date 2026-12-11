@@ -63,6 +63,7 @@ public class EmployeService {
         employe.setDateEmbauche(request.dateEmbauche());
         verifierSuperieur(null, request.superieurId());
         employe.setPole(request.pole());
+        employe.setSite(site(request.site()));
         employe.setSuperieurId(request.superieurId());
         employe.setStatut(StatutEmploye.ACTIF);
 
@@ -92,6 +93,7 @@ public class EmployeService {
             employe.setDateEmbauche(request.dateEmbauche());
         }
         employe.setPole(request.pole());
+        employe.setSite(site(request.site()));
         employe.setSuperieurId(request.superieurId());
         return toResponse(employeRepository.save(employe));
     }
@@ -233,6 +235,11 @@ public class EmployeService {
         return toResponse(saved);
     }
 
+    /** Site saisi librement ; vide = non renseigné. */
+    private static String site(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
     private EmployeResponse toResponse(Employe e) {
         Contrat contratActif = contratRepository
                 .findByEmployeIdAndStatut(e.getId(), StatutContrat.ACTIF)
@@ -262,7 +269,8 @@ public class EmployeService {
                 contratActif != null ? contratActif.getDateFin() : null,
                 e.getSoldeConges(),
                 contratActif != null ? contratActif.getId() : null,
-                contratActif != null ? contratActif.getDateDebut() : null
+                contratActif != null ? contratActif.getDateDebut() : null,
+                e.getSite()
         );
     }
 }
