@@ -2,7 +2,9 @@ package ong.fodde.modules.rh.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -13,6 +15,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import ong.fodde.modules.rh.dto.PresenceDtos.Horaires;
+import ong.fodde.modules.rh.dto.PresenceDtos.JustificatifJour;
 import ong.fodde.modules.rh.dto.PresenceDtos.Seuils;
 import ong.fodde.modules.rh.dto.PresenceDtos.StatutPresence;
 import ong.fodde.modules.rh.dto.PresenceDtos.Suivi;
@@ -113,5 +116,44 @@ class PresencesReglesTest {
         assertEquals(2, c.enRetard());
         assertEquals(1, c.absent());
         assertEquals(46, c.retardMoyen());
+    }
+
+    @Test
+    void unJustificatifValideSurUneAbsenceLaRendJustifiee() {
+        Journee absence = PresenceCalcul.journee(J, null, null, H);
+        Journee j = absence.avec(new JustificatifJour(UUID.randomUUID(), "VALIDE", "Rendez-vous médical", null, true));
+        assertEquals(StatutPresence.JUSTIFIE, j.statut());
+        assertEquals("Rendez-vous médical", j.motif());
+        assertTrue(j.justifie());
+        assertFalse(PresencesService.peutDeposer(j));
+    }
+
+    @Test
+    void unJustificatifEnAttenteOuRefuseLaisseLeJourANon() {
+        Journee absence = PresenceCalcul.journee(J, null, null, H);
+        Journee attente = absence.avec(new JustificatifJour(UUID.randomUUID(), "EN_ATTENTE", "Panne", null, false));
+        assertEquals(StatutPresence.ABSENT, attente.statut());
+        assertFalse(attente.justifie());
+        assertFalse(PresencesService.peutDeposer(attente));
+        Journee refuse = absence.avec(new JustificatifJour(UUID.randomUUID(), "REFUSE", "Panne", "Sans pièce", false));
+        assertFalse(refuse.justifie());
+        assertTrue(PresencesService.peutDeposer(refuse));
+    }
+
+    @Test
+    void unRetardJustifieNeComptePlusPourLeSeuilMaisResteDansLaPonctualite() {
+        JustificatifJour ok = new JustificatifJour(UUID.randomUUID(), "VALIDE", "Embouteillage", null, false);
+        List<Journee> jours = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Journee r = PresenceCalcul.journee(J.plusDays(i), null, new Pointage(LocalTime.of(8, 40), null), H);
+            jours.add(i == 0 ? r.avec(ok) : r);
+        }
+        PresencesService.Compteurs c = PresencesService.compter(jours);
+        assertEquals(4, c.enRetard());
+        assertEquals(1, c.retardsJustifies());
+        assertEquals(Suivi.NORMAL, c.suivi(S));
+        assertEquals(0, PresenceCalcul.ponctualite(c.aLHeure(), c.enRetard()));
+        assertTrue(jours.get(0).justifie());
+        assertEquals(StatutPresence.EN_RETARD, jours.get(0).statut());
     }
 }

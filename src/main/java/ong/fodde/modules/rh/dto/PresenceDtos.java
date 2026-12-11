@@ -62,9 +62,16 @@ public final class PresenceDtos {
     public record JourCalendrier(LocalDate date, boolean ouvre, StatutPresence statut, LocalTime arrivee) {
     }
 
+    /**
+     * Justificatif déposé pour un jour : statut EN_ATTENTE, VALIDE ou REFUSE ; document : une pièce est jointe.
+     * peutDeposer (sur l'événement) : l'utilisateur peut déposer un nouveau justificatif pour ce jour.
+     */
+    public record JustificatifJour(UUID id, String statut, String texte, String motifRefus, boolean document) {
+    }
+
     /** Ligne « Retards et absences du mois » ; justifie : Oui / Non. */
     public record Evenement(LocalDate date, LocalTime arrivee, Integer ecartMin, StatutPresence statut,
-                            String motif, boolean justifie) {
+                            String motif, boolean justifie, JustificatifJour justificatif, boolean peutDeposer) {
     }
 
     public record FichePresence(EmployePresence employe, String mois, int joursOuvres, int aLHeure,
