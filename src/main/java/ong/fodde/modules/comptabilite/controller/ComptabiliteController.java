@@ -49,9 +49,12 @@ import ong.fodde.modules.comptabilite.dto.ComptaDtos.MoisRequest;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.MouvementRequest;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.MouvementsPage;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.OperationReleveRequest;
+import ong.fodde.modules.comptabilite.dto.ComptaDtos.ParametreSageRequest;
+import ong.fodde.modules.comptabilite.dto.ComptaDtos.ParametresSage;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.PointerRequest;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.ProformaFiche;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.ProformaResume;
+import ong.fodde.modules.comptabilite.dto.ComptaDtos.ProjetBudget;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.Rapprochement;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.RapprochementRequest;
 import ong.fodde.modules.comptabilite.dto.ComptaDtos.RetenirRequest;
@@ -112,6 +115,12 @@ public class ComptabiliteController {
         return comptes.comptes();
     }
 
+    /** Projets et lignes budgétaires proposés dans les formulaires. */
+    @GetMapping("/projets")
+    public List<ProjetBudget> projets() {
+        return comptes.projets();
+    }
+
     // ── Appels de fonds ─────────────────────────────────────────────────────
 
     @GetMapping("/demandes-integrables")
@@ -124,7 +133,9 @@ public class ComptabiliteController {
         return appels.appels();
     }
 
+    /** Lu aussi par les valideurs du circuit (RP). */
     @GetMapping("/appels/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_COMPTABLE', 'ROLE_RAF', 'ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_SE', 'ROLE_ADMIN')")
     public AppelFiche appel(@PathVariable UUID id) {
         return appels.fiche(id);
     }
@@ -259,7 +270,9 @@ public class ComptabiliteController {
         return achats.bons(LocalDate.now());
     }
 
+    /** Lu aussi par les valideurs du circuit (Directeur exécutif). */
     @GetMapping("/bons/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_COMPTABLE', 'ROLE_RAF', 'ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_SE', 'ROLE_ADMIN')")
     public BonFiche bon(@PathVariable UUID id) {
         return achats.bon(id);
     }
@@ -299,10 +312,11 @@ public class ComptabiliteController {
                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate du,
                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate au,
                                      @RequestParam(required = false) String origine,
+                                     @RequestParam(required = false) String sens,
                                      @RequestParam(required = false) String q,
                                      @RequestParam(defaultValue = "1") int page,
                                      @RequestParam(defaultValue = "20") int taille) {
-        return tresorerie.mouvements(compteId, du, au, origine, q, page, taille);
+        return tresorerie.mouvements(compteId, du, au, origine, sens, q, page, taille);
     }
 
     @PostMapping("/mouvements")
@@ -310,9 +324,18 @@ public class ComptabiliteController {
         return Map.of("id", tresorerie.creerMouvement(req, user));
     }
 
-    @PostMapping("/virements")
+    @PostMapping(value = "/virements", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, UUID> virement(@RequestBody VirementRequest req, @AuthenticationPrincipal User user) {
-        return Map.of("id", tresorerie.virement(req, user));
+        return Map.of("id", tresorerie.virement(req, null, user));
+    }
+
+    /** Même virement, avec l'ordre de virement signé. */
+    @PostMapping(value = "/virements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, UUID> virementAvecOrdre(@RequestParam UUID debitId, @RequestParam UUID creditId, @RequestParam BigDecimal montant,
+                                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                               @RequestParam(required = false) String motif, @RequestParam(required = false) String reference,
+                                               @RequestPart(required = false) MultipartFile ordre, @AuthenticationPrincipal User user) {
+        return Map.of("id", tresorerie.virement(new VirementRequest(debitId, creditId, montant, date, motif, reference), ordre, user));
     }
 
     // ── Rapprochement ───────────────────────────────────────────────────────
@@ -353,6 +376,17 @@ public class ComptabiliteController {
     @GetMapping("/sage")
     public ExportSage sage(@RequestParam String mois) {
         return sage.operations(mois);
+    }
+
+    @GetMapping("/sage/parametres")
+    public ParametresSage parametresSage() {
+        return sage.parametres();
+    }
+
+    @PutMapping("/sage/parametres")
+    public ParametresSage changerParametreSage(@RequestBody ParametreSageRequest req) {
+        sage.changerParametre(req);
+        return sage.parametres();
     }
 
     @PostMapping("/sage/export")

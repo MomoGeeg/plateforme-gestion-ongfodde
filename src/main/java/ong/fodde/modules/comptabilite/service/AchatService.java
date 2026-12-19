@@ -371,7 +371,9 @@ public class AchatService {
                 + "bc.fournisseur_id, fo.nom, fo.adresse, bc.proforma_id, pf.numero, bc.reference_bailleur, bc.date_emission, "
                 + nomUser("s") + ", bc.date_livraison_prevue, bc.lieu_livraison, bc.date_livraison, bc.modalites_paiement, bc.statut, "
                 + "bc.total_ttc, bc.facture_numero, bc.facture_date, bc.bon_livraison_chemin is not null, bc.bon_signe_chemin is not null, "
-                + "bc.compte_id, c.nom_court, bc.created_at "
+                + "bc.compte_id, c.nom_court, bc.created_at, bc.facture_chemin is not null, fo.telephone, fo.rc, fo.ninea, "
+                + "(select e.motif from etape_demande e where e.type_demande = 'ACHAT' and e.demande_id = bc.id and e.motif is not null "
+                + " order by e.decide_le desc nulls last limit 1) "
                 + "from bons_commande bc join fournisseurs fo on fo.id = bc.fournisseur_id left join projets p on p.id = bc.projet_id "
                 + "left join demandes_proforma pf on pf.id = bc.proforma_id left join users s on s.id = bc.signe_par "
                 + "left join comptes_tresorerie c on c.id = bc.compte_id"
@@ -392,7 +394,7 @@ public class AchatService {
                 uuid(x[8]), str(x[9]), str(x[10]), jour(x[11]), signe == null || signe.isEmpty() ? null : signe, jour(x[13]),
                 str(x[14]), jour(x[15]), str(x[16]), statut, articles, total, Montants.enLettres(total),
                 suivi(id, statut, jour(x[11]), jour(x[15]), jour(x[20])), str(x[19]), jour(x[20]), bool(x[21]), bool(x[22]),
-                uuid(x[23]), str(x[24]));
+                uuid(x[23]), str(x[24]), bool(x[26]), str(x[27]), str(x[28]), str(x[29]), str(x[30]));
     }
 
     /** Émis → Livré → Facturé → Payé. */

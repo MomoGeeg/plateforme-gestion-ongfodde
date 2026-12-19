@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -49,18 +50,21 @@ public class TresorerieComptaService {
 
     private final EntityManager em;
     private final ComptesService comptes;
+    private final Pieces pieces;
 
-    public TresorerieComptaService(EntityManager em, ComptesService comptes) {
+    public TresorerieComptaService(EntityManager em, ComptesService comptes, Pieces pieces) {
         this.em = em;
+        this.pieces = pieces;
         this.comptes = comptes;
     }
 
     // ── Mouvements ──────────────────────────────────────────────────────────
 
-    /** Filtres facultatifs : compte, période, origine, texte (libellé ou référence). Page à partir de 1. */
+    /** Filtres facultatifs : compte, période, origine, sens (ENTREE ou SORTIE, hors virements), texte (libellé ou référence). Page à partir de 1. */
     @Transactional(readOnly = true)
     @SuppressWarnings("unchecked")
-    public MouvementsPage mouvements(UUID compteId, LocalDate du, LocalDate au, String origine, String texte, int page, int taille) {
+    public MouvementsPage mouvements(UUID compteId, LocalDate du, LocalDate au, String origine, String sens, String texte,
+                                     int page, int taille) {
         int t = Math.max(1, Math.min(taille <= 0 ? 20 : taille, TAILLE_MAX));
         int p = Math.max(1, page);
         StringBuilder where = new StringBuilder(" where m.is_deleted = false ");
@@ -76,6 +80,11 @@ public class TresorerieComptaService {
         if (origine != null && !origine.isBlank()) {
             where.append("and m.origine = :origine ");
         }
+        if ("ENTREE".equals(sens)) {
+            where.append("and m.entree is not null and coalesce(m.origine, 'AUTRE') <> 'VIREMENT' ");
+        } else if ("SORTIE".equals(sens)) {
+            where.append("and m.sortie is not null and coalesce(m.origine, 'AUTRE') <> 'VIREMENT' ");
+        }
         if (texte != null && !texte.isBlank()) {
             where.append("and (m.libelle ilike :texte or m.reference ilike :texte) ");
         }
@@ -85,7 +94,9 @@ public class TresorerieComptaService {
                 + "case when m.origine = 'APPEL_FONDS' then a.numero "
                 + "  when m.origine = 'VIREMENT' then case when m.sortie is not null then 'vers ' else 'depuis ' end || cl.nom_court "
                 + "  else m.reference end, m.entree, m.sortie, "
-                + "case when m.statut_rapprochement = 'RAPPROCHE' then 'RAPPROCHE' when m.pointe then 'POINTE' else 'NON_RAPPROCHE' end "
+                + "case when m.statut_rapprochement = 'RAPPROCHE' then 'RAPPROCHE' "
+                + "when m.statut_rapprochement in ('ECART', 'PIECE_MANQUANTE') then m.statut_rapprochement "
+                + "when m.pointe then 'POINTE' else 'NON_RAPPROCHE' end "
                 + "from mouvements_tresorerie m join comptes_tresorerie c on c.id = m.compte_id "
                 + "left join appels_fonds a on a.id = m.appel_fonds_id "
                 + "left join mouvements_tresorerie ml on ml.id = m.mouvement_lie_id left join comptes_tresorerie cl on cl.id = ml.compte_id"
@@ -137,7 +148,7 @@ public class TresorerieComptaService {
         if (sortie && c.disponible() != null && c.disponible().compareTo(req.montant()) < 0) {
             throw new BusinessException("Solde insuffisant sur " + c.nom());
         }
-        verifierNonRapproche(req.compteId(), date);
+        comptes.verifierNonRapproche(req.compteId(), date);
         return inserer(req.compteId(), date, req.libelle().trim(), req.projetId(), sortie ? null : req.montant(),
                 sortie ? req.montant() : null, origine, vide(req.reference()), vide(req.motif()), user);
     }
@@ -146,7 +157,7 @@ public class TresorerieComptaService {
      * Virement interne : deux mouvements liés (sortie du compte débité, entrée du compte crédité). Contrôles :
      * comptes différents, solde suffisant, plafond de la caisse.
      */
-    public UUID virement(VirementRequest req, User user) {
+    public UUID virement(VirementRequest req, MultipartFile ordre, User user) {
         if (req == null || req.debitId() == null || req.creditId() == null) {
             throw new BusinessException("Choisissez les deux comptes");
         }
@@ -160,8 +171,8 @@ public class TresorerieComptaService {
         Compte credit = comptes.compte(req.creditId());
         verifierVirement(debit, credit, req.montant());
         LocalDate date = req.date() == null ? LocalDate.now() : req.date();
-        verifierNonRapproche(debit.id(), date);
-        verifierNonRapproche(credit.id(), date);
+        comptes.verifierNonRapproche(debit.id(), date);
+        comptes.verifierNonRapproche(credit.id(), date);
         String motif = vide(req.motif());
         String ref = vide(req.reference());
         UUID sortie = inserer(debit.id(), date, "Virement vers " + credit.nom() + (motif == null ? "" : " · " + motif), null,
@@ -170,6 +181,12 @@ public class TresorerieComptaService {
                 req.montant(), null, "VIREMENT", ref, motif, user);
         lier(sortie, entree);
         lier(entree, sortie);
+        Pieces.Depot depot = pieces.deposer("virements/" + sortie, ordre);
+        if (depot != null) {
+            em.createNativeQuery("update mouvements_tresorerie set piece_chemin = :c, piece_nom = :n where id in (:a, :b)")
+                    .setParameter("c", depot.chemin()).setParameter("n", depot.nom())
+                    .setParameter("a", sortie).setParameter("b", entree).executeUpdate();
+        }
         return sortie;
     }
 
@@ -199,19 +216,10 @@ public class TresorerieComptaService {
                 .setParameter("e", entree).setParameter("s", sortie).setParameter("o", origine)
                 .setParameter("r", reference).setParameter("m", motif == null ? null : DecaissementService.tronquer(motif, 250))
                 .setParameter("u", user.getId()).executeUpdate();
+        comptes.reporterSurReleves(compte, date, decOuZero(entree).subtract(decOuZero(sortie)));
         return id;
     }
 
-    /** Pas de mouvement daté dans une période déjà rapprochée. */
-    private void verifierNonRapproche(UUID compte, LocalDate date) {
-        Object dernier = em.createNativeQuery("select max(date_releve) from releves_tresorerie where compte_id = :c and rapproche")
-                .setParameter("c", compte).getSingleResult();
-        LocalDate d = jour(dernier);
-        if (d != null && !date.isAfter(d)) {
-            throw new BusinessException("Cette date tombe dans une période déjà rapprochée (jusqu'au "
-                    + String.format("%02d/%02d/%d", d.getDayOfMonth(), d.getMonthValue(), d.getYear()) + ")");
-        }
-    }
 
     // ── Rapprochement ───────────────────────────────────────────────────────
 
@@ -243,6 +251,10 @@ public class TresorerieComptaService {
                 str(r[3]), dec(r[4]), dec(r[5]), bool(r[6]))).toList();
         BigDecimal soldeComptable = p.ouverture().add(mouvements.stream()
                 .map(m -> decOuZero(m.entree()).subtract(decOuZero(m.sortie()))).reduce(BigDecimal.ZERO, BigDecimal::add));
+        if (valide) {
+            // Rapprochement validé : solde figé, égal au relevé.
+            soldeComptable = releve[3] == null ? soldeReleve : dec(releve[3]);
+        }
         BigDecimal ecart = soldeReleve == null ? null : soldeReleve.subtract(soldeComptable);
         int pointes = (int) mouvements.stream().filter(MouvementPointable::pointe).count();
 
@@ -272,10 +284,10 @@ public class TresorerieComptaService {
         return r.isEmpty() ? new Periode(LocalDate.of(1900, 1, 1), BigDecimal.ZERO) : new Periode(jour(r.get(0)[0]), dec(r.get(0)[1]));
     }
 
-    /** id, solde, rapproche du relevé de fin de mois. */
+    /** id, solde, rapproche, solde comptable du relevé de fin de mois. */
     @SuppressWarnings("unchecked")
     private Object[] releve(UUID compteId, LocalDate fin) {
-        List<Object[]> r = em.createNativeQuery("select id, solde, rapproche from releves_tresorerie where compte_id = :c and date_releve = :f "
+        List<Object[]> r = em.createNativeQuery("select id, solde, rapproche, solde_comptable from releves_tresorerie where compte_id = :c and date_releve = :f "
                 + "order by created_at desc limit 1").setParameter("c", compteId).setParameter("f", fin).getResultList();
         return r.isEmpty() ? null : r.get(0);
     }
