@@ -55,6 +55,9 @@ public class CircuitValidationController {
     public ResponseEntity<List<DemandeAValiderDetail>> aValiderDetail(@AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(service.aValider(currentUser).stream().map(d -> {
             DecisionCircuit branche = branches.get(d.type());
+            if (branche != null && !branche.gere(d.demandeId())) {
+                branche = null;
+            }
             return new DemandeAValiderDetail(d.type(), d.demandeId(), d.libelleEtape(),
                     etapeFranchie(d.type(), d.demandeId()), branche != null,
                     branche == null ? null : branche.ligne(d.demandeId()).orElse(null));
@@ -65,7 +68,7 @@ public class CircuitValidationController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> valider(@PathVariable TypeCircuit type, @PathVariable UUID id,
                                         @AuthenticationPrincipal User currentUser) {
-        branche(type).valider(id, currentUser);
+        branche(type, id).valider(id, currentUser);
         return ResponseEntity.noContent().build();
     }
 
@@ -74,12 +77,12 @@ public class CircuitValidationController {
     public ResponseEntity<Void> renvoyer(@PathVariable TypeCircuit type, @PathVariable UUID id,
                                          @RequestBody(required = false) MotifRequest requete,
                                          @AuthenticationPrincipal User currentUser) {
-        branche(type).renvoyer(id, requete == null ? null : requete.motif(), currentUser);
+        branche(type, id).renvoyer(id, requete == null ? null : requete.motif(), currentUser);
         return ResponseEntity.noContent().build();
     }
 
-    private DecisionCircuit branche(TypeCircuit type) {
-        return Optional.ofNullable(branches.get(type)).orElseThrow(() ->
+    private DecisionCircuit branche(TypeCircuit type, UUID id) {
+        return Optional.ofNullable(branches.get(type)).filter(b -> b.gere(id)).orElseThrow(() ->
                 new BusinessException("Ce circuit n'est pas encore branché sur le moteur de validation"));
     }
 

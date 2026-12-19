@@ -31,8 +31,9 @@ import ong.fodde.modules.tresorerie.dto.TresorerieDtos.Tranche;
  * Entrées : tranches de convention ATTENDU (une ligne par bailleur).
  * Sorties :
  *   Salaires                  : salaire_base des contrats actifs à chaque jour de paie (parametres_financiers.jour_paie) ;
- *   Appels de fonds validés   : appels_fonds VALIDE sans mouvement de sortie lié ;
- *   Sous-activités planifiées : sous-activités VALIDEE_RAF non réalisées, sans appel de fonds VALIDE
+ *   Appels de fonds validés   : lignes non payées des appels VALIDE ou DECAISSE_PARTIEL (anciens appels sans
+ *                               lignes : montant entier tant qu'aucune sortie n'est liée) ;
+ *   Sous-activités planifiées : sous-activités VALIDEE_RAF non réalisées, absentes de tout appel de fonds
  *                               (sinon déjà comptées dans les appels de fonds), montant = somme de leurs lignes ;
  *   Fonctionnement            : previsions_fonctionnement, mois entier ; par semaine, réparti au prorata des jours.
  * Une date dépassée compte dans la première période ; une date après la dernière période sort du plan.
@@ -97,10 +98,13 @@ public class PlanTresorerieService {
         // Appels de fonds validés non encore payés.
         BigDecimal[] appels = zeros(n);
         List<Object[]> lignesAppels = em.createNativeQuery(
-                "select a.date_decaissement_prevue, a.montant from appels_fonds a "
-                + "where a.is_deleted = false and a.statut = 'VALIDE' and a.date_decaissement_prevue <= :fin "
-                + "and not exists (select 1 from mouvements_tresorerie m where m.appel_fonds_id = a.id "
-                + "and m.is_deleted = false and m.sortie is not null)")
+                "select x.jour, x.reste from (select coalesce(a.date_decaissement_prevue, cast(a.valide_le as date), a.date_appel, current_date) jour, "
+                + "case when a.compte_id is null then a.montant else (select coalesce(sum(l.montant), 0) from lignes_appel_fonds l "
+                + "where l.appel_fonds_id = a.id and l.is_deleted = false and not exists (select 1 from decaissements_af d "
+                + "where d.ligne_appel_fonds_id = l.id)) end reste from appels_fonds a "
+                + "where a.is_deleted = false and a.statut in ('VALIDE', 'DECAISSE_PARTIEL') "
+                + "and (a.compte_id is not null or not exists (select 1 from mouvements_tresorerie m where m.appel_fonds_id = a.id "
+                + "and m.is_deleted = false and m.sortie is not null))) x where x.jour <= :fin and x.reste > 0")
                 .setParameter("fin", fin).getResultList();
         lignesAppels.forEach(r -> ajouter(appels, index(periodes, jour(r[0])), dec(r[1])));
 
@@ -113,6 +117,9 @@ public class PlanTresorerieService {
                 + "and cast(s.statut as text) <> 'REALISEE' and s.date_prevu_debut <= :fin "
                 + "and not exists (select 1 from appels_fonds a where a.sous_activite_id = s.id "
                 + "and a.is_deleted = false and a.statut = 'VALIDE') "
+                + "and not exists (select 1 from lignes_appel_fonds l join appels_fonds a on a.id = l.appel_fonds_id "
+                + "where l.origine = 'SOUS_ACTIVITE' and l.origine_id = s.id and l.is_deleted = false and a.is_deleted = false "
+                + "and a.statut not in ('REJETE', 'ANNULE')) "
                 + "group by s.id, s.date_prevu_debut")
                 .setParameter("fin", fin).getResultList();
         lignesSa.forEach(r -> ajouter(sousActivites, index(periodes, jour(r[0])), dec(r[1])));

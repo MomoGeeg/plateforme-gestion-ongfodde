@@ -25,4 +25,12 @@ public interface DecisionCircuit {
 
     /** Référence, objet, demandeur, projet, montant ou durée, date de réception. */
     Optional<LigneAValider> ligne(UUID demandeId);
+
+    /**
+     * Vrai si cette demande relève de ce branchement. Un type peut couvrir plusieurs objets (ACHAT : la
+     * demande d'achat, pas encore branchée, et le bon de commande, branché) : seul le second répond vrai.
+     */
+    default boolean gere(UUID demandeId) {
+        return true;
+    }
 }

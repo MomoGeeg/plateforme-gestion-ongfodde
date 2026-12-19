@@ -21,12 +21,12 @@ Les circuits sont paramétrés dans la table `circuit_validation` (script `docs/
 | C5 | Dépense : vérifiée par le RAF, puis toujours validée par le DE. | code avec seuil de 500 000 dans l'écran, à migrer ; le moteur suit chaque changement de statut (soumission, vérification, validation, rejet, annulation) pour « À valider » | à confirmer avec FODDE |
 | C6 | Achat : validé par le RP et par le RAF, dans n'importe quel ordre. | code | à confirmer avec FODDE |
 | C7 | Achat : le comptable établit le bon de commande (traitement). | code | à confirmer avec FODDE |
-| C8 | Achat : le bon de commande est vérifié par le RAF, puis par le DE. | code (RAF et DE dans n'importe quel ordre), à migrer | à confirmer avec FODDE |
+| C8 | Achat : le bon de commande est vérifié par le RAF, puis par le DE. | moteur pour les bons de l'espace Comptabilité (ACHAT, phase BON_COMMANDE) ; code pour l'ancien bon des acquisitions | confirmé par FODDE le 19/12/2026 |
 | C9 | Réaménagement du budget d'un projet : demandé par le RP, validé par le RAF puis par le DE. | code | à confirmer avec FODDE |
 | C10 | Congé : approuvé par le RAF ; le solde annuel est débité à l'approbation. | moteur (circuit CONGE, une étape RAF) | à confirmer avec FODDE |
 | C11 | Congé : le RAF peut en enregistrer un pour un employé. | code | à confirmer avec FODDE |
 | C12 | Programme : validé par le RAF et par le DE, dans n'importe quel ordre. | code | à confirmer avec FODDE |
-| C13 | Appel de fonds : validé par le RAF, puis par le RP. | non : module à construire | à confirmer avec FODDE |
+| C13 | Appel de fonds : préparé par le comptable, validé par le RAF, puis par le RP. Un renvoi le remet en brouillon. | moteur (circuit APPEL_DE_FONDS) | à confirmer avec FODDE |
 | C14 | Justificatif : ne se valide pas. Le justificatif d'une avance est imputé dès son dépôt avec ses pièces ; dépenses et acquisitions joignent leurs pièces (facultatives sous le seuil S2). Pas de circuit JUSTIFICATIF (désactivé le 09/12/2026). | oui | décidé par FODDE le 09/12/2026 |
 | C15 | Tout rejet et tout renvoi demandent un motif. | code et moteur | à confirmer avec FODDE |
 | C16 | Personne ne valide sa propre demande : son étape est sautée et la demande passe au valideur suivant, ou au DE s'il n'y en a pas. | moteur | à confirmer avec FODDE |
@@ -113,3 +113,21 @@ Les circuits sont paramétrés dans la table `circuit_validation` (script `docs/
 | PR12 | Le justificatif suit le circuit PRESENCE du moteur : la RAF valide ; pour la RAF elle-même, la ligne de repli (Directeur exécutif). Validé : une absence devient « Justifié » avec le motif déposé, un retard passe à « Justifié : Oui ». Refusé : le jour reste « Non » et le motif du refus est affiché. | code | validé par FODDE (11/12/2026) |
 | PR13 | Un retard justifié reste compté dans la ponctualité mais ne compte plus pour le seuil « à suivre ». | code | à confirmer avec FODDE |
 | PR14 | Dépôt, validation et refus d'un justificatif sont possibles tant que le mois n'est pas clôturé. | code | à confirmer avec FODDE |
+
+## Comptabilité (espace du comptable, 19/12/2026)
+
+La comptabilité reste dans Sage : la plateforme gère les opérations et produit un fichier d'export.
+
+| N° | Règle | Appliqué | Statut |
+|---|---|---|---|
+| CO1 | Un appel de fonds ne reprend que des demandes validées portant une ligne budgétaire : sous-activités validées par le RAF, missions validées, achats approuvés sans pro forma, factures de bons de commande. | code | à confirmer avec FODDE |
+| CO2 | Une seule banque par appel de fonds : le compte du bailleur de la convention, sinon le compte principal. | code | à confirmer avec FODDE |
+| CO3 | Numéro unique et séquentiel par compte et par exercice : « ChildFund N°007-FY27 » (exercice juillet-juin pour ChildFund, année civile ailleurs). | code | à confirmer avec FODDE |
+| CO4 | Un appel ne se modifie qu'en brouillon. Le solde de la ligne budgétaire est affiché avant et après ; alerte sous 20 % de la ligne (parametres_financiers.seuil_solde_budget_pct). | code | à confirmer avec FODDE |
+| CO5 | Payer une ligne crée la sortie de trésorerie et ouvre un délai de justification de 14 jours (delai_justification_jours). | code | à confirmer avec FODDE |
+| CO6 | Pro forma : l'offre retenue doit être motivée si elle n'est pas la moins disante. | code | à confirmer avec FODDE |
+| CO7 | Bon de commande : émis après le RAF puis le DE ; livré, puis facturé (la facture devient une demande à intégrer), puis payé. | moteur et code | à confirmer avec FODDE |
+| CO8 | Virement interne : deux mouvements liés ; comptes différents, solde suffisant, plafond de la caisse respecté. | code | à confirmer avec FODDE |
+| CO9 | Rapprochement : validable seulement si l'écart est nul et tous les mouvements du mois pointés ; aucun mouvement ne se saisit ensuite dans une période rapprochée. | code | à confirmer avec FODDE |
+| CO10 | Export Sage : sans compte Sage, non exportable ; sans justificatif, exportable mais signalé ; déjà exporté, exclu. Format d'import Sage à confirmer (CSV générique en attendant). | code | à confirmer avec FODDE |
+| CO11 | Sur les documents de FODDE, l'appel de fonds est signé par la Directrice exécutive et la RAF. | non | à confirmer avec FODDE |
