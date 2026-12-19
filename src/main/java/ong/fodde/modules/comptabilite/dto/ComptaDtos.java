@@ -111,7 +111,7 @@ public final class ComptaDtos {
     public record ProformaFiche(UUID id, String numero, String objet, UUID projetId, String projet,
             UUID ligneBudgetId, String imputation, String demandeur, LocalDate dateLimite,
             int fournisseursConsultes, String statut, String motifChoix, List<Article> articles,
-            List<Offre> offres, UUID bonCommandeId, String bonCommande) {
+            List<Offre> offres, UUID bonCommandeId, String bonCommande, String motifRenvoi) {
     }
 
     public record CreerProformaRequest(String objet, UUID projetId, UUID ligneBudgetId, LocalDate dateLimite,
@@ -146,7 +146,7 @@ public final class ComptaDtos {
             List<Article> articles, BigDecimal total, String totalEnLettres, List<Etape> suivi,
             String factureNumero, LocalDate factureDate, boolean bonLivraison, boolean bonSigne,
             UUID compteId, String compte, boolean facture, String fournisseurTelephone, String fournisseurRc,
-            String fournisseurNinea, String motifRenvoi) {
+            String fournisseurNinea) {
     }
 
     // ── Mouvements et virements ─────────────────────────────────────────────

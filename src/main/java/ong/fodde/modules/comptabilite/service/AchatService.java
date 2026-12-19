@@ -113,7 +113,10 @@ public class AchatService {
                 "select pf.id, pf.numero, pf.objet, pf.projet_id, coalesce(p.nom_court, p.titre), pf.ligne_budget_id, "
                 + ComptesService.IMPUTATION + ", " + nomUser("u") + ", pf.date_limite, pf.statut, pf.motif_choix, "
                 + "(select bc.id from bons_commande bc where bc.proforma_id = pf.id and bc.is_deleted = false order by bc.created_at desc limit 1), "
-                + "(select bc.numero from bons_commande bc where bc.proforma_id = pf.id and bc.is_deleted = false order by bc.created_at desc limit 1) "
+                + "(select bc.numero from bons_commande bc where bc.proforma_id = pf.id and bc.is_deleted = false order by bc.created_at desc limit 1), "
+                // Dernier bon renvoyé par un valideur : son motif.
+                + "(select e.motif from bons_commande bc join etape_demande e on e.type_demande = 'ACHAT' and e.demande_id = bc.id "
+                + "and e.statut = 'RENVOYEE' where bc.proforma_id = pf.id order by e.decide_le desc nulls last limit 1) "
                 + "from demandes_proforma pf left join users u on u.id = pf.demandeur_id left join projets p on p.id = pf.projet_id"
                 + ComptesService.joinImputation("pf.ligne_budget_id")
                 + "where pf.id = :id and pf.is_deleted = false").setParameter("id", id).getResultList();
@@ -126,7 +129,7 @@ public class AchatService {
         List<Article> articles = arts.stream().map(a -> new Article(entier(a[0]), str(a[1]), str(a[2]), dec(a[3]), null, null)).toList();
         List<Offre> offres = offres(id);
         return new ProformaFiche(uuid(x[0]), str(x[1]), str(x[2]), uuid(x[3]), str(x[4]), uuid(x[5]), str(x[6]), str(x[7]),
-                jour(x[8]), offres.size(), str(x[9]), str(x[10]), articles, offres, uuid(x[11]), str(x[12]));
+                jour(x[8]), offres.size(), str(x[9]), str(x[10]), articles, offres, uuid(x[11]), str(x[12]), x[11] == null ? str(x[13]) : null);
     }
 
     @SuppressWarnings("unchecked")
@@ -371,9 +374,7 @@ public class AchatService {
                 + "bc.fournisseur_id, fo.nom, fo.adresse, bc.proforma_id, pf.numero, bc.reference_bailleur, bc.date_emission, "
                 + nomUser("s") + ", bc.date_livraison_prevue, bc.lieu_livraison, bc.date_livraison, bc.modalites_paiement, bc.statut, "
                 + "bc.total_ttc, bc.facture_numero, bc.facture_date, bc.bon_livraison_chemin is not null, bc.bon_signe_chemin is not null, "
-                + "bc.compte_id, c.nom_court, bc.created_at, bc.facture_chemin is not null, fo.telephone, fo.rc, fo.ninea, "
-                + "(select e.motif from etape_demande e where e.type_demande = 'ACHAT' and e.demande_id = bc.id and e.motif is not null "
-                + " order by e.decide_le desc nulls last limit 1) "
+                + "bc.compte_id, c.nom_court, bc.created_at, bc.facture_chemin is not null, fo.telephone, fo.rc, fo.ninea "
                 + "from bons_commande bc join fournisseurs fo on fo.id = bc.fournisseur_id left join projets p on p.id = bc.projet_id "
                 + "left join demandes_proforma pf on pf.id = bc.proforma_id left join users s on s.id = bc.signe_par "
                 + "left join comptes_tresorerie c on c.id = bc.compte_id"
@@ -394,7 +395,7 @@ public class AchatService {
                 uuid(x[8]), str(x[9]), str(x[10]), jour(x[11]), signe == null || signe.isEmpty() ? null : signe, jour(x[13]),
                 str(x[14]), jour(x[15]), str(x[16]), statut, articles, total, Montants.enLettres(total),
                 suivi(id, statut, jour(x[11]), jour(x[15]), jour(x[20])), str(x[19]), jour(x[20]), bool(x[21]), bool(x[22]),
-                uuid(x[23]), str(x[24]), bool(x[26]), str(x[27]), str(x[28]), str(x[29]), str(x[30]));
+                uuid(x[23]), str(x[24]), bool(x[26]), str(x[27]), str(x[28]), str(x[29]));
     }
 
     /** Émis → Livré → Facturé → Payé. */
