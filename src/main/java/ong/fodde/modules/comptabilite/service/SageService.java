@@ -52,7 +52,11 @@ public class SageService {
         List<Object[]> rows = em.createNativeQuery(
                 "select m.id, m.date_mouvement, c.code_journal_sage, "
                 + "coalesce(bc.numero, 'AF ' || a.numero || ' · L' || l.ordre, m.reference, a.numero), m.libelle, "
-                + "case m.origine when 'TRANCHE' then nullif(cast(:tranches as varchar), '') when 'VIREMENT' then nullif(cast(:virements as varchar), '') else lb.compte_sage end, "
+                + "case m.origine when 'TRANCHE' then nullif(cast(:tranches as varchar), '') when 'VIREMENT' then nullif(cast(:virements as varchar), '') "
+                // Opérations sans ligne budgétaire : compte général de leur nature (page Paramètres).
+                + "when 'CHARGES_SOCIALES' then coalesce(lb.compte_sage, nullif(cast(:charges as varchar), '')) "
+                + "when 'FRAIS_BANCAIRES' then coalesce(lb.compte_sage, nullif(cast(:frais as varchar), '')) "
+                + "when 'AUTRE' then coalesce(lb.compte_sage, nullif(cast(:autres as varchar), '')) else lb.compte_sage end, "
                 + "nullif(concat_ws(' · ', p.code_analytique, nullif(concat_ws(' ', f.code_analytique, lb.code), '')), ''), m.sortie, m.entree, "
                 + "m.piece_chemin is not null or d.statut = 'JUSTIFIE', cast(se.date_export as date), m.origine "
                 + "from mouvements_tresorerie m join comptes_tresorerie c on c.id = m.compte_id "
@@ -64,6 +68,9 @@ public class SageService {
                 + "where m.is_deleted = false and m.date_mouvement between :debut and :fin "
                 + "order by m.date_mouvement, c.ordre_affichage, m.created_at")
                 .setParameter("tranches", tranches).setParameter("virements", virements)
+                .setParameter("charges", comptes.parametre("sage_compte_charges_sociales", ""))
+                .setParameter("frais", comptes.parametre("sage_compte_frais_bancaires", ""))
+                .setParameter("autres", comptes.parametre("sage_compte_autres", ""))
                 .setParameter("debut", ym.atDay(1)).setParameter("fin", ym.atEndOfMonth()).getResultList();
         List<OperationSage> lignes = rows.stream().map(r -> {
             String compte = str(r[5]);
@@ -96,6 +103,8 @@ public class SageService {
                 + "left join financements f on f.id = lb.financement_id left join bailleurs b on b.id = f.bailleur_id "
                 + "where p.is_deleted = false order by 2, lb.code").getResultList();
         return new ParametresSage(comptes.parametre("sage_compte_tranches", null), comptes.parametre("sage_compte_virements", null),
+                comptes.parametre("sage_compte_charges_sociales", null), comptes.parametre("sage_compte_frais_bancaires", null),
+                comptes.parametre("sage_compte_autres", null),
                 journaux.stream().map(r -> new CodeSage(uuid(r[0]), str(r[1]), str(r[2]))).toList(),
                 projets.stream().map(r -> new CodeSage(uuid(r[0]), str(r[1]), str(r[2]))).toList(),
                 lignes.stream().map(r -> new LigneSage(uuid(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]))).toList());
@@ -114,12 +123,13 @@ public class SageService {
             case "LIGNE" -> "update lignes_budget_projet set compte_sage = nullif(:v, '') where id = :id";
             case "JOURNAL" -> "update comptes_tresorerie set code_journal_sage = nullif(:v, '') where id = :id";
             case "PROJET" -> "update projets set code_analytique = nullif(:v, '') where id = :id";
-            case "TRANCHES", "VIREMENTS" -> "update parametres_financiers set valeur = :v, updated_at = now() where cle = :id";
+            case "TRANCHES", "VIREMENTS", "CHARGES_SOCIALES", "FRAIS_BANCAIRES", "AUTRES" ->
+                "insert into parametres_financiers (cle, valeur) values (:id, :v) "
+                + "on conflict (cle) do update set valeur = excluded.valeur, updated_at = now()";
             default -> throw new BusinessException("Paramètre inconnu");
         };
         Object id = switch (req.type()) {
-            case "TRANCHES" -> "sage_compte_tranches";
-            case "VIREMENTS" -> "sage_compte_virements";
+            case "TRANCHES", "VIREMENTS", "CHARGES_SOCIALES", "FRAIS_BANCAIRES", "AUTRES" -> "sage_compte_" + req.type().toLowerCase();
             default -> req.id();
         };
         if (id == null || em.createNativeQuery(requete).setParameter("v", v).setParameter("id", id).executeUpdate() == 0) {

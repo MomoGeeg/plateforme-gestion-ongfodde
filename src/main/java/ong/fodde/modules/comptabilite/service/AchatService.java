@@ -98,12 +98,13 @@ public class AchatService {
         List<Object[]> r = em.createNativeQuery(
                 "select pf.id, pf.numero, pf.objet, " + nomUser("u") + ", coalesce(p.nom_court, p.titre), " + ComptesService.IMPUTATION + ", "
                 + "(select count(*) from proforma_offres o where o.proforma_id = pf.id and o.date_reception is not null), "
-                + "(select count(*) from proforma_offres o where o.proforma_id = pf.id), pf.date_limite, pf.statut "
+                + "(select count(*) from proforma_offres o where o.proforma_id = pf.id), pf.date_limite, pf.statut, "
+                + "(select bc.numero from bons_commande bc where bc.proforma_id = pf.id and bc.is_deleted = false order by bc.created_at desc limit 1) "
                 + "from demandes_proforma pf left join users u on u.id = pf.demandeur_id left join projets p on p.id = pf.projet_id"
                 + ComptesService.joinImputation("pf.ligne_budget_id")
                 + "where pf.is_deleted = false order by pf.numero desc").getResultList();
         return r.stream().map(x -> new ProformaResume(uuid(x[0]), str(x[1]), str(x[2]), str(x[3]), str(x[4]), str(x[5]),
-                entier(x[6]), entier(x[7]), jour(x[8]), str(x[9]))).toList();
+                entier(x[6]), entier(x[7]), jour(x[8]), str(x[9]), str(x[10]))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -284,6 +285,9 @@ public class AchatService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (total.signum() <= 0) {
             throw new BusinessException("Le total du bon de commande doit être positif");
+        }
+        if (retenue.montant() != null && total.compareTo(retenue.montant()) > 0) {
+            throw new BusinessException("Le total du bon de commande dépasse l'offre retenue");
         }
         UUID compteId = req == null || req.compteId() == null ? compteDeLigne(pf.ligneBudgetId()) : req.compteId();
         UUID id = UUID.randomUUID();

@@ -100,7 +100,8 @@ public final class ComptaDtos {
     }
 
     public record ProformaResume(UUID id, String numero, String objet, String demandeur, String projet,
-            String imputation, int recues, int consultees, LocalDate dateLimite, String statut) {
+            String imputation, int recues, int consultees, LocalDate dateLimite, String statut,
+            String bonCommande) {
     }
 
     /** moinsDisant : offre reçue la moins chère. */
@@ -225,11 +226,12 @@ public final class ComptaDtos {
     public record CodeSage(UUID id, String nom, String code) {
     }
 
-    public record ParametresSage(String compteTranches, String compteVirements, List<CodeSage> journaux,
+    public record ParametresSage(String compteTranches, String compteVirements, String compteChargesSociales,
+            String compteFraisBancaires, String compteAutres, List<CodeSage> journaux,
             List<CodeSage> projets, List<LigneSage> lignes) {
     }
 
-    /** type : LIGNE, JOURNAL, PROJET (avec id), TRANCHES ou VIREMENTS. */
+    /** type : LIGNE, JOURNAL, PROJET (avec id), TRANCHES, VIREMENTS, CHARGES_SOCIALES, FRAIS_BANCAIRES ou AUTRES. */
     public record ParametreSageRequest(String type, UUID id, String valeur) {
     }
 
