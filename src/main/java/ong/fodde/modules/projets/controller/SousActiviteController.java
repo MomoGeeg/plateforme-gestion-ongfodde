@@ -38,8 +38,9 @@ public class SousActiviteController {
         return service.lister(onglet, projetId, q, mois);
     }
 
+    /** Lue aussi par le comptable : pièce d'un appel de fonds. */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_RAF', 'ROLE_SE')")
+    @PreAuthorize("hasAnyAuthority('ROLE_RESPONSABLE_PROGRAMMES', 'ROLE_RAF', 'ROLE_SE', 'ROLE_COMPTABLE')")
     public FicheSousActivite fiche(@PathVariable UUID id) {
         return service.fiche(id);
     }

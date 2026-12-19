@@ -112,4 +112,10 @@ class ComptabiliteReglesTest {
     void montantAffiche() {
         assertEquals("45 000 F", TableauBordComptaService.montant(new BigDecimal("45000")));
     }
+
+    @Test
+    void partConsommeeArrondie() {
+        assertEquals(92, TableauBordComptaService.consomme(new BigDecimal("120000"), new BigDecimal("1500000")));
+        assertEquals(0, TableauBordComptaService.consomme(new BigDecimal("500"), new BigDecimal("500")));
+    }
 }

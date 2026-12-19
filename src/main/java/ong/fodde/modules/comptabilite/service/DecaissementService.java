@@ -135,6 +135,7 @@ public class DecaissementService {
             throw new BusinessException("L'appel de fonds n'est pas validé");
         }
         comptes.compte(compteId);
+        comptes.verifierNonRapproche(compteId, jour);
         BigDecimal montant = dec(l[1]);
         UUID appelId = uuid(l[0]);
         Pieces.Depot depot = pieces.deposer("decaissements/" + ligneId, piece);
@@ -156,6 +157,8 @@ public class DecaissementService {
                 .setParameter("c", compteId).setParameter("d", jour).setParameter("lib", tronquer(libelle, 250))
                 .setParameter("p", uuid(l[7])).setParameter("m", montant).setParameter("a", appelId).setParameter("dec", decId)
                 .setParameter("lb", uuid(l[6])).setParameter("r", reference.trim()).setParameter("u", user.getId()).executeUpdate();
+
+        comptes.reporterSurReleves(compteId, jour, montant.negate());
 
         em.createNativeQuery("update appels_fonds set statut = case when exists (select 1 from lignes_appel_fonds l "
                 + "where l.appel_fonds_id = :a and l.is_deleted = false and not exists (select 1 from decaissements_af d "

@@ -100,7 +100,8 @@ public final class ComptaDtos {
     }
 
     public record ProformaResume(UUID id, String numero, String objet, String demandeur, String projet,
-            String imputation, int recues, int consultees, LocalDate dateLimite, String statut) {
+            String imputation, int recues, int consultees, LocalDate dateLimite, String statut,
+            String bonCommande) {
     }
 
     /** moinsDisant : offre reçue la moins chère. */
@@ -111,7 +112,7 @@ public final class ComptaDtos {
     public record ProformaFiche(UUID id, String numero, String objet, UUID projetId, String projet,
             UUID ligneBudgetId, String imputation, String demandeur, LocalDate dateLimite,
             int fournisseursConsultes, String statut, String motifChoix, List<Article> articles,
-            List<Offre> offres, UUID bonCommandeId, String bonCommande) {
+            List<Offre> offres, UUID bonCommandeId, String bonCommande, String motifRenvoi) {
     }
 
     public record CreerProformaRequest(String objet, UUID projetId, UUID ligneBudgetId, LocalDate dateLimite,
@@ -145,7 +146,8 @@ public final class ComptaDtos {
             String lieuLivraison, LocalDate livreLe, String modalitesPaiement, String statut,
             List<Article> articles, BigDecimal total, String totalEnLettres, List<Etape> suivi,
             String factureNumero, LocalDate factureDate, boolean bonLivraison, boolean bonSigne,
-            UUID compteId, String compte) {
+            UUID compteId, String compte, boolean facture, String fournisseurTelephone, String fournisseurRc,
+            String fournisseurNinea) {
     }
 
     // ── Mouvements et virements ─────────────────────────────────────────────
@@ -212,8 +214,33 @@ public final class ComptaDtos {
             String etat, LocalDate exporteeLe) {
     }
 
+    /** sorties, entrees, virements : répartition des opérations du mois ; montantPret : total des opérations prêtes. */
     public record ExportSage(String mois, long operations, long pretes, long sansJustificatif, long sansCompte,
-            List<OperationSage> lignes) {
+            List<OperationSage> lignes, long sorties, long entrees, long virements, BigDecimal montantPret) {
+    }
+
+    /** Correspondances Sage : lignes budgétaires, journaux des comptes, codes analytiques, tranches et virements. */
+    public record LigneSage(UUID id, String projet, String imputation, String intitule, String compteSage) {
+    }
+
+    public record CodeSage(UUID id, String nom, String code) {
+    }
+
+    public record ParametresSage(String compteTranches, String compteVirements, String compteChargesSociales,
+            String compteFraisBancaires, String compteAutres, List<CodeSage> journaux,
+            List<CodeSage> projets, List<LigneSage> lignes) {
+    }
+
+    /** type : LIGNE, JOURNAL, PROJET (avec id), TRANCHES, VIREMENTS, CHARGES_SOCIALES, FRAIS_BANCAIRES ou AUTRES. */
+    public record ParametreSageRequest(String type, UUID id, String valeur) {
+    }
+
+    // ── Projets et lignes budgétaires (formulaires) ─────────────────────────
+
+    public record LigneBudget(UUID id, String libelle) {
+    }
+
+    public record ProjetBudget(UUID id, String nom, List<LigneBudget> lignes) {
     }
 
     // ── Tableau de bord ─────────────────────────────────────────────────────
